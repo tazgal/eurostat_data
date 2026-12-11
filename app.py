@@ -6,6 +6,8 @@ import json
 
 EUROSTAT_BASE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
 
+
+@st.cache_data(ttl=3600) 
 def fetch_eurostat(dataset: str, **params) -> pd.DataFrame:
     """
     Καλεί το Eurostat API και επιστρέφει DataFrame.
@@ -81,7 +83,6 @@ if st.button("Δοκιμαστική κλήση API"):
             geo="EL",                  # ← κεφαλαία
             currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
             sinceTimePeriod="2023-S1",
-            untilTimePeriod="2024-S2",
             nrg_cons="KWH2500-4999",
             tax="I_TAX"
         )
@@ -90,3 +91,7 @@ if st.button("Δοκιμαστική κλήση API"):
     else:
         df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
         st.dataframe(df_display, use_container_width=True)
+
+if st.button("🔄 Ανανέωση δεδομένων"):
+    fetch_eurostat.clear()
+    st.rerun()
