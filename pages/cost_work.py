@@ -42,7 +42,7 @@ else:
         df_display = df[["time", "value"]].rename(columns={"Τρίμηνο": "Κόστος εργασίας"})
         df_display = df_display.sort_values("time")
         st.dataframe(df_display, use_container_width=True)
-        st.line_chart(df_display, x="time", y="Έλλειμμα (% ΑΕΠ)")
+        st.line_chart(df_display, x="time", y="value")
     else:
         st.write("Επιστράφηκαν στήλες:", df.columns.tolist())
         st.dataframe(df, use_container_width=True)
