@@ -7,6 +7,7 @@ pg = st.navigation([
     st.Page("pages/energy.py", title="⚡ Ενέργεια"),
     st.Page("pages/deficit.py", title="📊 Έλλειμμα"),
     st.Page("pages/inflation.py", title="📈 Πληθωρισμός"),
+    st.Page("pages/cost_work.py", title="Κόστος Εργασίας"),
 ])
 pg.run()
 
