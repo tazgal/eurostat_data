@@ -95,9 +95,9 @@ with tab2:
     print("id:", js.get("id"))      # ονόματα διαστάσεων
     print("size:", js.get("size"))  # μέγεθος κάθε διάστασης
         
-        st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
-        st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
-        st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
+    st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
+    st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
+    st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
     
     
     with st.spinner("Φόρτωση από Eurostat…"):
