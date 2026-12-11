@@ -68,3 +68,22 @@ if __name__ == "__main__":
         time="2025-S2"
     )
     print(df.head(20))
+
+st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
+st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ευρώπη")
+st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
+
+if st.button("Δοκιμαστική κλήση API"):
+    with st.spinner("Φόρτωση από Eurostat…"):
+        df = fetch_eurostat(
+            "nrg_pc_204",
+            geo="EL",
+            currency="EUR",
+            unit="KWH",
+            tax="I_TAX",
+            time="2024-S2"
+        )
+    if df.empty:
+        st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
+    else:
+        st.dataframe(df, use_container_width=True)
