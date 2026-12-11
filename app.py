@@ -95,9 +95,24 @@ with tab2:
     st.write("id:", js.get("id"))      # ονόματα διαστάσεων
     st.write("size:", js.get("size"))  # μέγεθος κάθε διάστασης
         
-    st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
-    st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
+    st.set_page_config(page_title="Eurostat – Τιμές Ελλείμματα", layout="wide")
+    st.title("⚡ Τιμές Ελλείμματα")
     st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
     
+    with st.spinner("Φόρτωση από Eurostat…"):
+        df = fetch_eurostat(
+            "tec00127",
+            "lang": "EN",
+            "geo": "EL",
+            "unit": "PC_GDP", 
+        )
+    if df.empty:
+        st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
+    else:
+        df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
+        st.dataframe(df_display, use_container_width=True)
     
+    if st.button("🔄 Ανανέωση δεδομένων"):
+        fetch_eurostat.clear()
+        st.rerun()
     
