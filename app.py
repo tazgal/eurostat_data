@@ -84,7 +84,7 @@ with tab1:
         df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
         st.dataframe(df_display, use_container_width=True)
     
-    if st.button("🔄 Ανανέωση δεδομένων", key="refresh_tab1):
+    if st.button("🔄 Ανανέωση δεδομένων", key="refresh_tab1"):
         fetch_eurostat.clear()
         st.rerun()
 
@@ -113,7 +113,7 @@ with tab2:
         df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
         st.dataframe(df_display, use_container_width=True)
     
-    if st.button("🔄 Ανανέωση δεδομένων", key="refresh_tab2):
+    if st.button("🔄 Ανανέωση δεδομένων", key="refresh_tab2"):
         fetch_eurostat.clear()
         st.rerun()
     
