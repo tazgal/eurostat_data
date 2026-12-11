@@ -103,9 +103,9 @@ with tab2:
     with st.spinner("Φόρτωση από Eurostat…"):
         df = fetch_eurostat(
             "tec00127",
-            "lang": "EN",
-            "geo": "EL",
-            "unit": "PC_GDP", 
+            "lang" = "EN",
+            "geo" = "EL",
+            "unit" = "PC_GDP", 
         )
     if df.empty:
         st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
