@@ -1,23 +1,19 @@
 import streamlit as st
 from utils import fetch_up()
 
+st.title("Τιμές Σπιτιών")
+st.caption("Δεδομένα από το Eurostat API — prc_hpi_ooq (νοικοκυριά)")
 
 
-df = fetch_eurostat(
+
+
+with st.spinner("Φόρτωση από Eurostat…"):
+    df = fetch_eurostat(
     "prc_hpi_ooq",
     lang="EN",
     geo="EL",
     unit="RCH_A"
 )
-
-with st.spinner("Φόρτωση από Eurostat…"):
-    df = fetch_eurostat(
-        "teilm130",
-        lang="EN",
-        geo="EL",
-        unit="PCH_SM",
-        nace_r2=nace_options[selected_label],
-    )
 
 
 if df.empty:
