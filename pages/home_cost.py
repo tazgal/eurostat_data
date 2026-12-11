@@ -4,13 +4,40 @@ from utils import fetch_eurostat
 st.title("Τιμές Σπιτιών")
 st.caption("Δεδομένα από το Eurostat API — prc_hpi_ooq (νοικοκυριά)")
 
+import streamlit as st
+from utils import fetch_eurostat
+
+st.title("Τιμές Σπίτιών")
+st.caption("Δεδομένα από το Eurostat API — prc_hpi_ooq")
+
+# Λίστα κωδικών χωρών (μπορείτε να την επεκτείνετε)
+geo_options = {
+    "Γερμανία": "DE",
+    "Γαλλία": "FR",
+    "Ιταλία": "IT",
+    "Ισπανία": "ES",
+    "Πορτογαλία": "PT",
+    "Ολλανδία": "NL",
+    "Αυστρία": "AT",
+    "Βέλγιο": "BE",
+    "Φινλανδία": "FI",
+    "Ελλάδα": "EL",
+}
+
+selected_country = st.selectbox(
+    "Επιλέξτε χώρα",
+    options=list(geo_options.keys()),
+    index=0,  # Προεπιλογή Γερμανία (η Ελλάδα πιθανόν να μην έχει δεδομένα)
+)
+
 with st.spinner("Φόρτωση από Eurostat…"):
     df = fetch_eurostat(
         "prc_hpi_ooq",
         lang="EN",
-        geo="DE",
+        geo=geo_options[selected_country],
         unit="RCH_A",
     )
+
 
 if df.empty:
     st.warning("Δεν βρέθηκαν δεδομένα.")
