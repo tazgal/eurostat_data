@@ -75,22 +75,22 @@ st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Εν
 st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ευρώπη")
 st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
 
-if st.button("Δοκιμαστική κλήση API"):
-    with st.spinner("Φόρτωση από Eurostat…"):
-        df = fetch_eurostat(
-            "nrg_pc_204",
-            unit="KWH",
-            geo="EL",                  # ← κεφαλαία
-            currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
-            sinceTimePeriod="2023-S1",
-            nrg_cons="KWH2500-4999",
-            tax="I_TAX"
-        )
-    if df.empty:
-        st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
-    else:
-        df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
-        st.dataframe(df_display, use_container_width=True)
+
+with st.spinner("Φόρτωση από Eurostat…"):
+    df = fetch_eurostat(
+        "nrg_pc_204",
+        unit="KWH",
+        geo="EL",                  # ← κεφαλαία
+        currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
+        sinceTimePeriod="2023-S1",
+        nrg_cons="KWH2500-4999",
+        tax="I_TAX"
+    )
+if df.empty:
+    st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
+else:
+    df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
+    st.dataframe(df_display, use_container_width=True)
 
 if st.button("🔄 Ανανέωση δεδομένων"):
     fetch_eurostat.clear()
