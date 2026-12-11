@@ -72,7 +72,7 @@ if __name__ == "__main__":
     print(df.head(20))
 
 st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
-st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ευρώπη")
+st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
 st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
 
 
