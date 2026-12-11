@@ -78,7 +78,8 @@ if st.button("Δοκιμαστική κλήση API"):
         df = fetch_eurostat(
             "nrg_pc_204",
             unit="KWH",
-            time="2024-S2"
+            sinceTimePeriod="2023-S1",
+            untilTimePeriod="2024-S2"
         )
     if df.empty:
         st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
