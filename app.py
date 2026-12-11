@@ -55,3 +55,16 @@ def fetch_eurostat(dataset: str, **params) -> pd.DataFrame:
         rows.append(row)
 
     return pd.DataFrame(rows)
+
+
+if __name__ == "__main__":
+    df = fetch_eurostat(
+        "nrg_pc_204",
+        geo="EL",           # Ελλάδα
+        currency="EUR",
+        unit="KWH",
+        tax="I_TAX",        # συμπεριλαμβανομένων όλων των φόρων
+        nrg_cons="KWH2500-4999",  # ζώνη DC (2500–4999 kWh)
+        time="2025-S2"
+    )
+    print(df.head(20))
