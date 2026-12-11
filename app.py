@@ -77,10 +77,7 @@ if st.button("Δοκιμαστική κλήση API"):
     with st.spinner("Φόρτωση από Eurostat…"):
         df = fetch_eurostat(
             "nrg_pc_204",
-            geo="EL",
-            currency="EUR",
             unit="KWH",
-            tax="I_TAX",
             time="2024-S2"
         )
     if df.empty:
