@@ -89,16 +89,6 @@ with tab1:
         st.rerun()
 
 with tab2: 
-
-    url = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/tec00127"
-    resp = requests.get(url, params={"format": "JSON", "lang": "EN"}, timeout=30)
-    js = resp.json()
-    
-    st.write("id:", js.get("id"))      # ονόματα διαστάσεων
-    st.write("size:", js.get("size"))  # μέγεθος κάθε διάστασης
-        
-    st.title("⚡ Τιμές Ελλείμματα")
-    st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
     
     with st.spinner("Φόρτωση από Eurostat…"):
         df = fetch_eurostat(
