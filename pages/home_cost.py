@@ -7,7 +7,7 @@ st.caption("Δεδομένα από το Eurostat API — prc_hpi_ooq (νοικ�
 import streamlit as st
 from utils import fetch_eurostat
 
-st.title("Τιμές Σπίτιών")
+st.title("Τιμές Σπιτιών (δεν περιλαμβάνει Ελλάδα)")
 st.caption("Δεδομένα από το Eurostat API — prc_hpi_ooq")
 
 # Λίστα κωδικών χωρών (μπορείτε να την επεκτείνετε)
