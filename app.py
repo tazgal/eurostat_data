@@ -82,7 +82,7 @@ if st.button("Δοκιμαστική κλήση API"):
             sinceTimePeriod="2023-S1",
             untilTimePeriod="2024-S2", 
             nrg_cons="KWH2500-4999",
-            tax="ITAX"
+            tax="I_TAX"
         )
     if df.empty:
         st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
