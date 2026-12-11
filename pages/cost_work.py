@@ -5,7 +5,7 @@ import streamlit as st
 from utils import fetch_eurostat
 
 st.title("📊 Κόστος εργασίας")
-st.caption("Δεδομένα από το Eurostat API — teilm130")
+st.caption("Δεδομένα από το Eurostat API — teilm130 - %μεταβολή σε σχέση με το αντίστοιιχο περσινό τρίμηνο")
 
 # Αντιστοίχιση ετικέτας → κωδικού nace_r2
 nace_options = {
@@ -39,7 +39,7 @@ if df.empty:
     st.warning("Δεν βρέθηκαν δεδομένα.")
 else:
     if "time" in df.columns and "value" in df.columns:
-        df_display = df[["time", "value"]].rename(columns={"Τρίμηνο": "Κόστος εργασίας"})
+        df_display = df[["time", "value"]].rename(columns={"Τρίμηνο": "Κόστος εργασίας %μεταβολή σε σχέση με το αντίστοιιχο περσινό τρίμηνο"})
         df_display = df_display.sort_values("time")
         st.dataframe(df_display, use_container_width=True)
         st.line_chart(df_display, x="time", y="value")
