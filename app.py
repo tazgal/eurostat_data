@@ -58,7 +58,7 @@ def fetch_eurostat(dataset: str, **params) -> pd.DataFrame:
 
     return pd.DataFrame(rows)
 
-tab1, tab2 = st.tabs("Ενέργεια","Πληθωρισμός")
+tab1, tab2 = st.tabs(["Ενέργεια","Πληθωρισμός"])
 
 with tab1: 
     st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
