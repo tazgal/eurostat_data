@@ -58,40 +58,30 @@ def fetch_eurostat(dataset: str, **params) -> pd.DataFrame:
 
     return pd.DataFrame(rows)
 
+tab1, tab2 = st.tab("Ενέργεια","Πληθωρισμός")
 
-if __name__ == "__main__":
-    df = fetch_eurostat(
-        "nrg_pc_204",
-        geo="EL",           # Ελλάδα
-        currency="EUR",
-        unit="KWH",
-        tax="I_TAX",        # συμπεριλαμβανομένων όλων των φόρων
-        nrg_cons="KWH2500-4999",  # ζώνη DC (2500–4999 kWh)
-        time="2025-S2"
-    )
-    print(df.head(20))
-
-st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
-st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
-st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
-
-
-with st.spinner("Φόρτωση από Eurostat…"):
-    df = fetch_eurostat(
-        "nrg_pc_204",
-        unit="KWH",
-        geo="EL",                  # ← κεφαλαία
-        currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
-        sinceTimePeriod="2015-S1",
-        nrg_cons="KWH2500-4999",
-        tax="I_TAX"
-    )
-if df.empty:
-    st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
-else:
-    df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
-    st.dataframe(df_display, use_container_width=True)
-
-if st.button("🔄 Ανανέωση δεδομένων"):
-    fetch_eurostat.clear()
-    st.rerun()
+with tab1: 
+    st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
+    st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
+    st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
+    
+    
+    with st.spinner("Φόρτωση από Eurostat…"):
+        df = fetch_eurostat(
+            "nrg_pc_204",
+            unit="KWH",
+            geo="EL",                  # ← κεφαλαία
+            currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
+            sinceTimePeriod="2015-S1",
+            nrg_cons="KWH2500-4999",
+            tax="I_TAX"
+        )
+    if df.empty:
+        st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
+    else:
+        df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
+        st.dataframe(df_display, use_container_width=True)
+    
+    if st.button("🔄 Ανανέωση δεδομένων"):
+        fetch_eurostat.clear()
+        st.rerun()
