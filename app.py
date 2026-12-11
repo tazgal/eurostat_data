@@ -85,3 +85,39 @@ with tab1:
     if st.button("🔄 Ανανέωση δεδομένων"):
         fetch_eurostat.clear()
         st.rerun()
+
+with tab2: 
+
+    url = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/tec00127"
+    resp = requests.get(url, params={"format": "JSON", "lang": "EN"}, timeout=30)
+    js = resp.json()
+    
+    print("id:", js.get("id"))      # ονόματα διαστάσεων
+    print("size:", js.get("size"))  # μέγεθος κάθε διάστασης
+        
+        st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
+        st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
+        st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
+    
+    
+    with st.spinner("Φόρτωση από Eurostat…"):
+        df = fetch_eurostat(
+            "nrg_pc_204",
+            unit="KWH",
+            geo="EL",                  # ← κεφαλαία
+            currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
+            sinceTimePeriod="2015-S1",
+            nrg_cons="KWH2500-4999",
+            tax="I_TAX"
+        )
+    if df.empty:
+        st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
+    else:
+        df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
+        st.dataframe(df_display, use_container_width=True)
+    
+    if st.button("🔄 Ανανέωση δεδομένων"):
+        fetch_eurostat.clear()
+        st.rerun()
+
+
