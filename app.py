@@ -92,8 +92,8 @@ with tab2:
     resp = requests.get(url, params={"format": "JSON", "lang": "EN"}, timeout=30)
     js = resp.json()
     
-    print("id:", js.get("id"))      # ονόματα διαστάσεων
-    print("size:", js.get("size"))  # μέγεθος κάθε διάστασης
+    st.write("id:", js.get("id"))      # ονόματα διαστάσεων
+    st.write("size:", js.get("size"))  # μέγεθος κάθε διάστασης
         
     st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
     st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
