@@ -82,7 +82,7 @@ with st.spinner("Φόρτωση από Eurostat…"):
         unit="KWH",
         geo="EL",                  # ← κεφαλαία
         currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
-        sinceTimePeriod="2023-S1",
+        sinceTimePeriod="2015-S1",
         nrg_cons="KWH2500-4999",
         tax="I_TAX"
     )
