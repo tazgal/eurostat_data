@@ -2,7 +2,7 @@ import streamlit as st
 from utils import fetch_eurostat
 
 st.title("📊 Πληθωρισμός")
-st.caption("Δεδομένα από το Eurostat API — tec00127 (ετήσια, % ΑΕΠ)")
+st.caption("Δεδομένα από το Eurostat API — prc_hicp_manr")
 
 with st.spinner("Φόρτωση από Eurostat…"):
     df = fetch_eurostat(
