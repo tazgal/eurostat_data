@@ -85,4 +85,5 @@ if st.button("Δοκιμαστική κλήση API"):
     if df.empty:
         st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
     else:
-        st.dataframe(df, use_container_width=True)
+        df_display = df[["time", "value"]].rename(columns={"value": "Τιμή EUR/kWh"})
+        st.dataframe(df_display, use_container_width=True)
