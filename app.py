@@ -80,7 +80,8 @@ if st.button("Δοκιμαστική κλήση API"):
             unit="KWH",
             geo="el",
             sinceTimePeriod="2023-S1",
-            untilTimePeriod="2024-S2"
+            untilTimePeriod="2024-S2", 
+            nrg_cons="KWH2500-4999"
         )
     if df.empty:
         st.warning("Δεν βρέθηκαν δεδομένα — δοκίμασε άλλη περίοδο.")
