@@ -78,9 +78,10 @@ if st.button("Δοκιμαστική κλήση API"):
         df = fetch_eurostat(
             "nrg_pc_204",
             unit="KWH",
-            geo="el",
+            geo="EL",                  # ← κεφαλαία
+            currency="EUR",            # ← ΠΡΟΣΘΗΚΗ: φιλτράρει μόνο ευρώ
             sinceTimePeriod="2023-S1",
-            untilTimePeriod="2024-S2", 
+            untilTimePeriod="2024-S2",
             nrg_cons="KWH2500-4999",
             tax="I_TAX"
         )
