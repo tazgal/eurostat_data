@@ -1,29 +1,25 @@
 import streamlit as st
-from utils import fetch_up()
+from utils import fetch_eurostat
 
 st.title("Τιμές Σπιτιών")
 st.caption("Δεδομένα από το Eurostat API — prc_hpi_ooq (νοικοκυριά)")
 
-
-
-
 with st.spinner("Φόρτωση από Eurostat…"):
     df = fetch_eurostat(
-    "prc_hpi_ooq",
-    lang="EN",
-    geo="EL",
-    unit="RCH_A"
-)
-
+        "prc_hpi_ooq",
+        lang="EN",
+        geo="EL",
+        unit="RCH_A",
+    )
 
 if df.empty:
     st.warning("Δεν βρέθηκαν δεδομένα.")
 else:
     if "time" in df.columns and "value" in df.columns:
-        df_display = df[["time", "value"]].rename(columns={"Τρίμηνο": "Κόστος κατοικίας"})
+        df_display = df[["time", "value"]].rename(columns={"value": "Κόστος κατοικίας"})
         df_display = df_display.sort_values("time")
         st.dataframe(df_display, use_container_width=True)
-        st.line_chart(df_display, x="time", y="value")
+        st.line_chart(df_display, x="time", y="Κόστος κατοικίας")
     else:
         st.write("Επιστράφηκαν στήλες:", df.columns.tolist())
         st.dataframe(df, use_container_width=True)
