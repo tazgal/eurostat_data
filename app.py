@@ -58,10 +58,12 @@ def fetch_eurostat(dataset: str, **params) -> pd.DataFrame:
 
     return pd.DataFrame(rows)
 
-tab1, tab2 = st.tabs(["Ενέργεια","Πληθωρισμός"])
+st.set_page_config(page_title="Στοιχεία Eurostat", layout="wide")
+
+
+tab1, tab2 = st.tabs(["Ενέργεια","Ελλειμμα"])
 
 with tab1: 
-    st.set_page_config(page_title="Eurostat – Τιμές Ηλεκτρικής Ενέργειας", layout="wide")
     st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας στην Ελλάδα")
     st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
     
@@ -95,7 +97,6 @@ with tab2:
     st.write("id:", js.get("id"))      # ονόματα διαστάσεων
     st.write("size:", js.get("size"))  # μέγεθος κάθε διάστασης
         
-    st.set_page_config(page_title="Eurostat – Τιμές Ελλείμματα", layout="wide")
     st.title("⚡ Τιμές Ελλείμματα")
     st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
     
