@@ -8,7 +8,7 @@ with st.spinner("Φόρτωση από Eurostat…"):
     df = fetch_eurostat(
         "prc_hpi_ooq",
         lang="EN",
-        geo="EL",
+        geo="DE",
         unit="RCH_A",
     )
 
