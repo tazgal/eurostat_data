@@ -34,7 +34,6 @@ with st.spinner("Φόρτωση από Eurostat…"):
         nace_r2=nace_options[selected_label],
     )
 
-st.dataframe(df)
 
 if df.empty:
     st.warning("Δεν βρέθηκαν δεδομένα.")
@@ -48,6 +47,6 @@ else:
         st.write("Επιστράφηκαν στήλες:", df.columns.tolist())
         st.dataframe(df, use_container_width=True)
 
-if st.button("🔄 Ανανέωση δεδομένων", key="refresh_deficit"):
+if st.button("🔄 Ανανέωση δεδομένων", key="refresh_cost"):
     fetch_eurostat.clear()
     st.rerun()
