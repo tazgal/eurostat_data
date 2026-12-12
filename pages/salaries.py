@@ -154,51 +154,40 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
              color="Χώρα", show_text=False)
 
 
-def get_real_salary_df(countries: list[str], base_year: int = 2015) -> pd.DataFrame:
-    # 1. Λήψη Ονομαστικού Μισθού (nama_10_fte)
-    df_sal = eurostat.get_data_df("nama_10_fte")
-    # Καθαρισμός ονόματος στήλης χώρας (συχνά έρχεται ως 'geo\TIME_PERIOD')
-    geo_col = [c for c in df_sal.columns if "geo" in c][0]
-    df_sal = df_sal[(df_sal["unit"] == "EUR") & (df_sal[geo_col].isin(countries))]
-
-    # Μετατροπή από wide (έτη σε στήλες) σε long format
-    year_cols = [c for c in df_sal.columns if c.isdigit()]
-    sal_long = df_sal.melt(
-        id_vars=[geo_col], value_vars=year_cols, var_name="year", value_name="nominal_sal"
-    ).rename(columns={geo_col: "geo"})
-
-    # 2. Λήψη Ετήσιου Δείκτη Τιμών Καταναλωτή HICP (prc_hicp_aind)
-    # unit="INX_A_AVG" -> Ετήσιος μέσος δείκτης (2015=100), coicop="CP00" -> Γενικός δείκτης
-    df_hicp = eurostat.get_data_df("prc_hicp_aind")
-    geo_col_h = [c for c in df_hicp.columns if "geo" in c][0]
-    df_hicp = df_hicp[
-        (df_hicp["unit"] == "INX_A_AVG")
-        & (df_hicp["coicop"] == "CP00")
-        & (df_hicp[geo_col_h].isin(countries))
-    ]
-
-    year_cols_h = [c for c in df_hicp.columns if c.isdigit()]
-    hicp_long = df_hicp.melt(
-        id_vars=[geo_col_h], value_vars=year_cols_h, var_name="year", value_name="hicp"
-    ).rename(columns={geo_col_h: "geo"})
-
-    # 3. Συγχώνευση & Υπολογισμός Πραγματικού Μισθού
-    df = pd.merge(sal_long, hicp_long, on=["geo", "year"]).dropna()
-    df["year"] = df["year"].astype(int)
-
-    # Αν θέλεις σταθερές τιμές συγκεκριμένου έτους (π.χ. 2015 ή το πιο πρόσφατο έτος):
-    base_hicp = (
-        df[df["year"] == base_year].set_index("geo")["hicp"].to_dict()
-    )
-    df["adjusted_hicp"] = df.apply(
-        lambda r: (r["hicp"] / base_hicp[r["geo"]]) * 100
-        if r["geo"] in base_hicp
-        else r["hicp"],
-        axis=1,
+def get_real_salary_series(geo_code: str, base_year: int = 2015) -> pd.DataFrame | None:
+    """Υπολογίζει τον πραγματικό μισθό χρησιμοποιώντας τη δική σου load()."""
+    df_sal = load("nama_10_fte", sinceTimePeriod=SINCE, geo=geo_code, unit="EUR")
+    df_hicp = load(
+        "prc_hicp_aind",
+        sinceTimePeriod=SINCE,
+        geo=geo_code,
+        unit="INX_A_AVG",
+        coicop="CP00",
     )
 
-    df["real_sal"] = (df["nominal_sal"] / df["adjusted_hicp"]) * 100
-    return df.sort_values(["geo", "year"])
+    if df_sal is None or df_sal.empty or df_hicp is None or df_hicp.empty:
+        return None
+
+    df_sal = df_sal[["time", "value"]].dropna().rename(columns={"value": "nominal"})
+    df_hicp = df_hicp[["time", "value"]].dropna().rename(columns={"value": "hicp"})
+
+    df = pd.merge(df_sal, df_hicp, on="time").sort_values("time")
+    if df.empty:
+        return None
+
+    # Μετατροπή του time σε ακέραιο για να βρούμε το base_year με ασφάλεια
+    df["year_int"] = df["time"].astype(str).str[:4].astype(int)
+    base_row = df[df["year_int"] == base_year]
+
+    if not base_row.empty:
+        base_hicp = base_row["hicp"].iloc[0]
+        df["adj_hicp"] = (df["hicp"] / base_hicp) * 100
+    else:
+        # Αν δεν υπάρχει το επιλεγμένο base_year, κρατάμε το 2015 (προεπιλογή Eurostat)
+        df["adj_hicp"] = df["hicp"]
+
+    df["value"] = (df["nominal"] / df["adj_hicp"]) * 100
+    return df[["time", "value"]].reset_index(drop=True)
 
 
 
@@ -214,14 +203,14 @@ tab_salary, tab_cost, tab_emp = st.tabs(
 with tab_salary:
     st.subheader("Μέσος Ετήσιος Μισθός (Πλήρους Απασχόλησης)")
 
-    mode = st.radio(
-        "Τύπος τιμών:",
-        ["Ονομαστικός (τρέχουσες τιμές)", "Πραγματικός (σταθερές τιμές / αποπληθωρισμένος)"],
+    sal_type = st.radio(
+        "Επιλογή υπολογισμού:",
+        ["Ονομαστικός μισθός (τρέχουσες τιμές)", "Πραγματικός μισθός (αποπληθωρισμένος με HICP)"],
         horizontal=True,
-        key="sal_mode",
+        key="sal_type_radio",
     )
 
-    if mode == "Ονομαστικός (τρέχουσες τιμές)":
+    if sal_type.startswith("Ονομαστικός"):
         st.caption(
             "Μέσο ετήσιο εισόδημα ανά εργαζόμενο σε ονομαστικά ευρώ. "
             "Δεν λαμβάνει υπόψη τον πληθωρισμό."
@@ -230,17 +219,92 @@ with tab_salary:
             "sal",
             "nama_10_fte",
             fixed=dict(unit="EUR"),
-            y_label="Ευρώ (Ονομαστικά)",
+            y_label="Ευρώ",
             fmt="€%{y:,.0f}",
             allow_index=True,
         )
     else:
-        base_yr = st.selectbox("Έτος βάσης τιμών:", [2015, 2020, 2023], index=0)
-        st.caption(
-            f"Μέσος ετήσιος μισθός προσαρμοσμένος στον πληθωρισμό (σταθερά ευρώ έτους {base_yr} βάσει HICP)."
+        base_yr = st.selectbox(
+            "Έτος βάσης σταθερών τιμών (αγοραστική δύναμη έτους):",
+,
+            index=0,
+            key="sal_base_yr",
         )
-        # Εδώ καλείς τη get_real_salary_df() και κάνεις plot με plotly/altair
-        # ή περνάς το df σε αντίστοιχη συνάρτηση γραφήματος
+        st.caption(
+            f"Μέσος ετήσιος μισθός προσαρμοσμένος στον πληθωρισμό "
+            f"(σε σταθερά ευρώ έτους {base_yr}, βάσει δείκτη HICP)."
+        )
+
+        # 1. Μεμονωμένο γράφημα
+        col1, col2 = st.columns(2)
+        with col1:
+            geo_label = st.selectbox("Χώρα", list(GEO_OPTIONS), key="real_sal_geo")
+        with col2:
+            kind = st.radio("Γράφημα", ["Γραμμή", "Ράβδοι"], horizontal=True, key="real_sal_chart")
+
+        with st.spinner("Φόρτωση και αποπληθωρισμός…"):
+            df_real = get_real_salary_series(GEO_OPTIONS[geo_label], base_year=base_yr)
+
+        if df_real is not None and not df_real.empty:
+            draw(
+                df_real,
+                kind,
+                f"Πραγματικός Μισθός (τιμές {base_yr}) — {geo_label}",
+                f"Σταθερά Ευρώ ({base_yr})",
+                "€%{y:,.0f}",
+            )
+        else:
+            st.warning("Δεν βρέθηκαν επαρκή δεδομένα (μισθού ή πληθωρισμού) για αυτή τη χώρα.")
+
+        # 2. Σύγκριση χωρών
+        st.divider()
+        st.markdown("### 🔍 Σύγκριση χωρών (Πραγματικός μισθός)")
+        chosen = st.multiselect(
+            "Χώρες",
+            list(GEO_OPTIONS),
+            default=["Ελλάδα", "Μέσος όρος ΕΕ"],
+            key="real_sal_cmp",
+        )
+        cmp_mode = st.radio(
+            "Εμφάνιση",
+            ["Απόλυτες τιμές", "Δείκτης (έτος βάσης = 100)"],
+            horizontal=True,
+            key="real_sal_mode",
+        )
+
+        if chosen:
+            frames = []
+            for label in chosen:
+                d = get_real_salary_series(GEO_OPTIONS[label], base_year=base_yr)
+                if d is not None and not d.empty:
+                    d["Χώρα"] = label
+                    frames.append(d)
+
+            if frames:
+                df_all = pd.concat(frames, ignore_index=True).sort_values("time")
+                if cmp_mode.startswith("Δείκτης"):
+                    df_all, idx_base = to_index(df_all)
+                    draw(
+                        df_all,
+                        "Γραμμή",
+                        f"Πραγματικός Μισθός — δείκτης ({idx_base} = 100)",
+                        f"Δείκτης ({idx_base} = 100)",
+                        "%{y:.0f}",
+                        color="Χώρα",
+                        show_text=False,
+                    )
+                else:
+                    draw(
+                        df_all,
+                        "Γραμμή",
+                        f"Πραγματικός Μισθός (τιμές {base_yr}) — Σύγκριση",
+                        f"Σταθερά Ευρώ ({base_yr})",
+                        "€%{y:,.0f}",
+                        color="Χώρα",
+                        show_text=False,
+                    )
+            else:
+                st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
 
 
 # ==================== TAB 3: ΚΟΣΤΟΣ ΕΡΓΑΣΙΑΣ ====================
