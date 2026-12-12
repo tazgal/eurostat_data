@@ -67,12 +67,7 @@ with tab_emp:
             fig_emp = px.bar(df_emp, x="time", y="Χιλιάδες άτομα",
                              title=f"Απασχόληση — {sel_geo_emp} / {sel_nace_emp}")
         
-        # Εμφάνιση τιμών πάνω στις μπάρες/σημεία
-        # Για το μεμονωμένο γράφημα μισθού:
-        fig_sal.update_traces(texttemplate='%{y:,.0f}', textposition='outside')
-        
-        # Για το γράφημα σύγκρισης μισθών:
-        fig_cmp_sal.update_traces(texttemplate='%{y:,.0f}', textposition='top center')
+       
         st.plotly_chart(fig_emp, use_container_width=True)
 
     st.divider()
