@@ -3,7 +3,7 @@ import pandas as pd
 import plotly.express as px
 from utils import fetch_eurostat
 
-st.title("📊 Επισκόπηση Εθνικών Οικονομιών")
+st.title("📊 Δημοσιονομικά Μεγάθη")
 st.caption("Βασικοί μακροοικονομικοί δείκτες από τη Eurostat")
 
 GEO_OPTIONS = {
