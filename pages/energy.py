@@ -1,13 +1,27 @@
 import streamlit as st
 from utils import fetch_eurostat
 
-st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας")
+st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας (Οικιακοί Καταναλωτές)")
 st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
 
 # --- 1. Επιλογή χώρας (χρειάζεται πρώτα για το fetch) ---
 geo_options = {"Ελλάδα": "EL", "Γερμανία": "DE", "Γαλλία": "FR", "Ιταλία": "IT"}
 selected_label = st.selectbox("Χώρα", list(geo_options.keys()))
 selected_geo = geo_options[selected_label]
+
+nrg_cons_options = {
+    "1000 – 2499 kWh": "KWH1000-2499",
+    "2500 – 4999 kWh": "KWH2500-4999",
+    "5000 – 14999 kWh": "KWH5000-14999",
+    "15000+ kWh": "KWH15000+",
+}
+selected_cons_label = st.selectbox(
+    "Ζώνη κατανάλωσης",
+    list(nrg_cons_options.keys()),
+    index=1,  # Προεπιλογή: 2500-4999
+)
+selected_cons = nrg_cons_options[selected_cons_label]
+
 
 # --- 2. Ανάκτηση δεδομένων ---
 with st.spinner("Φόρτωση από Eurostat…"):
@@ -17,7 +31,7 @@ with st.spinner("Φόρτωση από Eurostat…"):
         geo=selected_geo,
         currency="EUR",
         sinceTimePeriod="2015-S1",
-        nrg_cons="KWH2500-4999",
+        nrg_cons=selected_cons,
         tax="I_TAX",
     )
 
