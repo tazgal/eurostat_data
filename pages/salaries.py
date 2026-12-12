@@ -153,10 +153,11 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
              color="Χώρα", show_text=False)
 
 
-tab_emp, tab_salary, tab_cost = st.tabs([
-    "📊 Απασχόληση ανά κλάδο (lfsa_eisn2)",
+tab_emp, tab_salary, tab_cost = st.tabs(
+    [
     "💰 Μέσος μισθός (nama_10_fte)",
     "📈 Κόστος εργασίας (lc_lci_r2_a)",
+    "📊 Απασχόληση ανά κλάδο (lfsa_eisn2)",
 ])
 
 # ==================== TAB 1: ΑΠΑΣΧΟΛΗΣΗ ====================
@@ -165,6 +166,8 @@ with tab_emp:
     st.caption("Πόσα άτομα (σε χιλιάδες) εργάζονται σε κάθε τομέα. "
                "Στη σύγκριση χωρών προτίμησε τον δείκτη, γιατί οι απόλυτοι αριθμοί "
                "διαφέρουν κατά τάξεις μεγέθους.")
+
+    st.link_button("Dataset_apasxoloumenoi","https://ec.europa.eu/eurostat/databrowser/product/page/lfsa_eisn2")
     render_tab(
         "emp", "lfsa_eisn2",
         fixed=dict(unit="THS_PER", age="Y15-74", sex="T"),
