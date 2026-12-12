@@ -126,3 +126,18 @@ if not df_filtered.empty:
         hovermode="x unified"  # Εμφάνιση τιμών όλων των σημείων στην ίδια χρονική στιγμή κατά την αιώρηση
     )
     st.plotly_chart(fig, use_container_width=True)  # Εμφάνιση με πλήρες πλάτος
+
+
+
+chart_style = st.radio("Τύπος γραφήματος", ["Γραμμή", "Ράβδοι", "Περιοχή"], horizontal=True)
+
+# Αν τα δεδομένα σας περιέχουν ήδη στήλη πολλών χωρών (για παράδειγμα, αν έχετε κάνει merge)
+if chart_style == "Γραμμή":
+    fig = px.line(df_filtered, x="time", y="Τιμή EUR/kWh", color="Χώρα", markers=True)
+elif chart_style == "Ράβδοι":
+    fig = px.bar(df_filtered, x="time", y="Τιμή EUR/kWh", color="Χώρα", barmode="group")
+else:
+    fig = px.area(df_filtered, x="time", y="Τιμή EUR/kWh", color="Χώρα")
+
+fig.update_layout(hovermode="x unified", xaxis_title="Περίοδος", yaxis_title="Τιμή (EUR/kWh)")
+st.plotly_chart(fig, use_container_width=True)
