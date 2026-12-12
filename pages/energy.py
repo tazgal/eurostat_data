@@ -494,6 +494,7 @@ with tab_flows:
         "Ανανεώσιμες πηγές": "RA000",
     }
 
+    # --- Ενότητα 1: Μεμονωμένη χώρα ---
     st.markdown("### Ανάλυση μεμονωμένης χώρας")
 
     col_a_f, col_b_f, col_c_f = st.columns(3)
@@ -563,6 +564,7 @@ with tab_flows:
         fetch_eurostat.clear()
         st.rerun()
 
+    # --- Ενότητα 2: Συγκρίσεις χωρών ---
     st.divider()
     st.markdown("### 🔍 Συγκρίσεις χωρών")
 
@@ -597,4 +599,32 @@ with tab_flows:
 
             cmp_range_f = st.slider("Εύρος ετών (σύγκριση)", int(years_cmp_f.min()), int(years_cmp_f.max()),
                                     (int(years_cmp_f.min()), int(years_cmp_f.max())), key="flows_cmp_years")
-            df_cmp_f = df_all_f[years_cmp_f
+            df_cmp_f = df_all_f[years_cmp_f.between(cmp_range_f[0], cmp_range_f[1])]
+
+            if df_cmp_f.empty:
+                st.warning("Δεν υπάρχουν δεδομένα για τα επιλεγμένα φίλτρα σύγκρισης.")
+            else:
+                cmp_chart_f = st.radio("Τύπος γραφήματος (σύγκριση)", ["Γραμμή", "Ράβδοι", "Περιοχή"],
+                                       horizontal=True, key="flows_cmp_chart")
+                cmp_title_f = f"Σύγκριση: {selected_flow_label} — {selected_siec_label}"
+                if cmp_chart_f == "Γραμμή":
+                    fig_cmp_f = px.line(df_cmp_f, x="time", y="Τιμή (GWh)", color="Χώρα", markers=True, title=cmp_title_f)
+                elif cmp_chart_f == "Ράβδοι":
+                    fig_cmp_f = px.bar(df_cmp_f, x="time", y="Τιμή (GWh)", color="Χώρα", barmode="group", title=cmp_title_f)
+                else:
+                    fig_cmp_f = px.area(df_cmp_f, x="time", y="Τιμή (GWh)", color="Χώρα", title=cmp_title_f)
+
+                fig_cmp_f.update_layout(xaxis_title="Έτος", yaxis_title="Τιμή (GWh)", hovermode="x unified")
+                st.plotly_chart(fig_cmp_f, use_container_width=True)
+
+                summary_f = (
+                    df_cmp_f.sort_values("time")
+                    .groupby("Χώρα")
+                    .agg(
+                        Τελευταία=("Τιμή (GWh)", "last"),
+                        Μέση=("Τιμή (GWh)", "mean"),
+                        Μέγιστη=("Τιμή (GWh)", "max"),
+                    )
+                    .round(0)
+                )
+                st.dataframe(summary_f, use_container_width=True)
