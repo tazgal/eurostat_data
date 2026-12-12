@@ -6,20 +6,17 @@ from utils import fetch_eurostat
 st.title("📊 Επισκόπηση Εθνικών Οικονομιών")
 st.caption("Βασικοί μακροοικονομικοί δείκτες από τη Eurostat")
 
-# Κοινές επιλογές χωρών
 GEO_OPTIONS = {
     "Ελλάδα": "EL", "Γερμανία": "DE", "Γαλλία": "FR",
     "Ιταλία": "IT", "Ισπανία": "ES", "Πορτογαλία": "PT",
     "Μέσος όρος ΕΕ": "EU27_2020",
 }
 
-# Βοηθητική συνάρτηση: ασφαλής εξαγωγή τελευταίας τιμής
 def latest_value(df, col="value"):
     if df is None or df.empty:
         return None
     return df.sort_values("time")[col].iloc[-1]
 
-# Βοηθητική συνάρτηση: ανάκτηση δεδομένων για πολλές χώρες
 def fetch_multi(dataset, geo_list, **kwargs):
     frames = []
     for label, code in geo_list.items():
@@ -30,7 +27,7 @@ def fetch_multi(dataset, geo_list, **kwargs):
             frames.append(df)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
-# ==================== ΔΗΛΩΣΗ TABS ====================
+# ==================== TABS ====================
 tab_overview, tab_gdp, tab_gov, tab_bop, tab_hicp, tab_irt = st.tabs([
     "📋 Επισκόπηση", "📈 Ανάπτυξη (ΑΕΠ)", "🏛️ Δημοσιονομικά",
     "🌍 Ισοζύγιο Πληρωμών", "💰 Τιμές (Πληθωρισμός)", "📉 Επιτόκια",
@@ -45,7 +42,7 @@ with tab_overview:
     code_ov = GEO_OPTIONS[sel_overview]
 
     with st.spinner("Φόρτωση δεικτών…"):
-        # 1. Ρυθμός ανάπτυξης ΑΕΠ (τριμηνιαίος, ετήσια % μεταβολή)
+        # 1. Ρυθμός ανάπτυξης ΑΕΠ
         df_gdp_ov = fetch_eurostat(
             "namq_10_gdp", geo=code_ov, na_item="B1GQ",
             unit="CLV_PCH_SM", s_adj="SCA", sinceTimePeriod="2020-Q1",
@@ -66,30 +63,30 @@ with tab_overview:
         )
         debt_val = latest_value(df_debt_ov)
 
-        # 4. Ισοζύγιο τρεχουσών συναλλαγών (% ΑΕΠ) — ΔΙΟΡΘΩΣΗ: bop_gdp6_q + partner
+        # 4. Ισοζύγιο τρεχουσών συναλλαγών (% ΑΕΠ)
         df_bop_ov = fetch_eurostat(
             "bop_gdp6_q", geo=code_ov,
             bop_item="CA", stk_flow="BAL", unit="PC_GDP",
-            partner="WRL_REST",
+            partner="WRL_REST", s_adj="NSA",
             sinceTimePeriod="2020-Q1",
         )
         bop_val = latest_value(df_bop_ov)
 
-        # 5. Πληθωρισμός (ΕνΔΤΚ, ετήσιος %)
+        # 5. Πληθωρισμός — ΔΙΟΡΘΩΣΗ: prc_hicp_minr + unit="RCH_A"
         df_hicp_ov = fetch_eurostat(
-            "prc_hicp_manr", geo=code_ov, coicop="CP00",
+            "prc_hicp_minr", geo=code_ov,
+            coicop18="TOTAL", unit="RCH_A",
             sinceTimePeriod="2023-01",
         )
         hicp_val = latest_value(df_hicp_ov)
 
-        # 6. Μακροπρόθεσμο επιτόκιο
+        # 6. Μακροπρόθεσμο επιτόκιο — ΔΙΟΡΘΩΣΗ: irt_lt_mcby_m
         df_irt_ov = fetch_eurostat(
-            "irt_lt_mcby", geo=code_ov,
+            "irt_lt_mcby_m", geo=code_ov,
             sinceTimePeriod="2023-01",
         )
         irt_val = latest_value(df_irt_ov)
 
-    # Εμφάνιση metrics σε 3x2 διάταξη
     c1, c2, c3 = st.columns(3)
     c1.metric("Ανάπτυξη ΑΕΠ (τριμ. %)", f"{gdp_val:.1f}%" if gdp_val else "—")
     c2.metric("Έλλειμμα (% ΑΕΠ)", f"{def_val:.1f}%" if def_val else "—", delta_color="inverse")
@@ -202,11 +199,10 @@ with tab_bop:
     code_bop = GEO_OPTIONS[sel_bop]
 
     with st.spinner("Φόρτωση…"):
-        # ΔΙΟΡΘΩΣΗ: bop_gdp6_q + partner="WRL_REST"
         df_bop = fetch_eurostat(
             "bop_gdp6_q", geo=code_bop,
             bop_item="CA", stk_flow="BAL", unit="PC_GDP",
-            partner="WRL_REST",
+            partner="WRL_REST", s_adj="NSA",
             sinceTimePeriod="2010-Q1",
         )
 
@@ -223,11 +219,10 @@ with tab_bop:
     cmp_bop = st.multiselect("Χώρες", list(GEO_OPTIONS.keys()),
                              default=["Ελλάδα", "Μέσος όρος ΕΕ"], key="bop_cmp")
     if cmp_bop:
-        # ΔΙΟΡΘΩΣΗ: bop_gdp6_q + partner="WRL_REST"
         df_all_bop = fetch_multi(
             "bop_gdp6_q", {k: GEO_OPTIONS[k] for k in cmp_bop},
             bop_item="CA", stk_flow="BAL", unit="PC_GDP",
-            partner="WRL_REST",
+            partner="WRL_REST", s_adj="NSA",
             sinceTimePeriod="2010-Q1",
         )
         if not df_all_bop.empty:
@@ -241,14 +236,18 @@ with tab_hicp:
     st.subheader("Τιμές & Πληθωρισμός")
     st.caption("Ο ΕνΔΤΚ μετρά τις μεταβολές των τιμών αγαθών και υπηρεσιών που καταναλώνουν τα νοικοκυριά. Ο ετήσιος ρυθμός είναι ο πληθωρισμός.")
 
-    st.link_button("🔗 Dataset: prc_hicp_manr", "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_manr/default/table")
+    st.link_button("🔗 Dataset: prc_hicp_minr", "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table")
 
     sel_hicp = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="hicp_geo")
     code_hicp = GEO_OPTIONS[sel_hicp]
 
     with st.spinner("Φόρτωση…"):
-        df_hicp = fetch_eurostat("prc_hicp_manr", geo=code_hicp, coicop="CP00",
-                                 sinceTimePeriod="2015-01")
+        # ΔΙΟΡΘΩΣΗ: prc_hicp_minr, coicop18="TOTAL", unit="RCH_A"
+        df_hicp = fetch_eurostat(
+            "prc_hicp_minr", geo=code_hicp,
+            coicop18="TOTAL", unit="RCH_A",
+            sinceTimePeriod="2015-01",
+        )
 
     if df_hicp.empty:
         st.warning("Δεν βρέθηκαν δεδομένα.")
@@ -264,8 +263,11 @@ with tab_hicp:
     cmp_hicp = st.multiselect("Χώρες", list(GEO_OPTIONS.keys()),
                               default=["Ελλάδα", "Μέσος όρος ΕΕ"], key="hicp_cmp")
     if cmp_hicp:
-        df_all_hicp = fetch_multi("prc_hicp_manr", {k: GEO_OPTIONS[k] for k in cmp_hicp},
-                                  coicop="CP00", sinceTimePeriod="2015-01")
+        df_all_hicp = fetch_multi(
+            "prc_hicp_minr", {k: GEO_OPTIONS[k] for k in cmp_hicp},
+            coicop18="TOTAL", unit="RCH_A",
+            sinceTimePeriod="2015-01",
+        )
         if not df_all_hicp.empty:
             fig_cmp_hicp = px.line(df_all_hicp, x="time", y="value", color="Χώρα", markers=True,
                                    title="Πληθωρισμός — Σύγκριση")
@@ -277,13 +279,14 @@ with tab_irt:
     st.subheader("Μακροπρόθεσμα Επιτόκια")
     st.caption("Η απόδοση του 10ετούς κρατικού ομολόγου δείχνει το κόστος δανεισμού του κράτους και την εμπιστοσύνη της αγοράς. Υψηλότερο = μεγαλύτερο ρίσκο.")
 
-    st.link_button("🔗 Dataset: irt_lt_mcby", "https://ec.europa.eu/eurostat/databrowser/view/irt_lt_mcby/default/table")
+    st.link_button("🔗 Dataset: irt_lt_mcby_m", "https://ec.europa.eu/eurostat/databrowser/view/irt_lt_mcby_m/default/table")
 
     sel_irt = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="irt_geo")
     code_irt = GEO_OPTIONS[sel_irt]
 
     with st.spinner("Φόρτωση…"):
-        df_irt = fetch_eurostat("irt_lt_mcby", geo=code_irt, sinceTimePeriod="2015-01")
+        # ΔΙΟΡΘΩΣΗ: irt_lt_mcby_m (με κατάληξη _m)
+        df_irt = fetch_eurostat("irt_lt_mcby_m", geo=code_irt, sinceTimePeriod="2015-01")
 
     if df_irt.empty:
         st.warning("Δεν βρέθηκαν δεδομένα.")
@@ -299,7 +302,7 @@ with tab_irt:
     cmp_irt = st.multiselect("Χώρες", list(GEO_OPTIONS.keys()),
                              default=["Ελλάδα", "Μέσος όρος ΕΕ"], key="irt_cmp")
     if cmp_irt:
-        df_all_irt = fetch_multi("irt_lt_mcby", {k: GEO_OPTIONS[k] for k in cmp_irt},
+        df_all_irt = fetch_multi("irt_lt_mcby_m", {k: GEO_OPTIONS[k] for k in cmp_irt},
                                  sinceTimePeriod="2015-01")
         if not df_all_irt.empty:
             fig_cmp_irt = px.line(df_all_irt, x="time", y="value", color="Χώρα", markers=True,
