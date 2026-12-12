@@ -1,11 +1,4 @@
-Ακολουθεί ο **πλήρης κώδικας** για το `pages/energy.py` με:
 
-- **4 tabs**: Οικιακοί, Βιομηχανικοί, Σύνθεση Ενέργειας & ΑΠΕ, Ροές Ισοζυγίου
-- **GWh** ως μονάδα στο τέταρτο tab
-- **Συγκρίσεις** σε όλα τα tabs (multiselect χωρών, φίλτρα, τύποι γραφημάτων, πίνακες σύνοψης)
-- **Μοναδικά `key`** σε όλα τα widget για αποφυγή `StreamlitDuplicateElementId`
-
-```python
 import streamlit as st
 import pandas as pd
 import plotly.express as px
