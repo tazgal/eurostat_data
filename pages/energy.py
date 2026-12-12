@@ -6,7 +6,7 @@ from utils import fetch_eurostat
 st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας")
 st.caption("Δεδομένα από το Eurostat API")
 
-tab_balance = st.tabs(["🏠 Οικιακοί", "🏭 Βιομηχανικοί", "⚖️ Ενεργειακό Ισοζύγιο"])[2]
+tab_home, tab_industry, tab_balance = st.tabs(["🏠 Οικιακοί", "🏭 Βιομηχανικοί", "⚖️ Ενεργειακό Ισοζύγιο"])
 
 # ==================== TAB 1: ΟΙΚΙΑΚΟΙ ====================
 with tab_home:
