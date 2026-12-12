@@ -96,20 +96,6 @@ else:
             st.subheader("Σύγκριση ανά περίοδο")
             st.bar_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
 
-        with st.expander("Πίνακας δεδομένων", expanded=False):
-            st.dataframe(df_filtered, use_container_width=True)
-            st.download_button(
-                "⬇️ Λήψη CSV",
-                df_filtered.to_csv(index=False).encode("utf-8"),
-                file_name=f"energy_prices_{selected_geo}.csv",
-                mime="text/csv",
-            )
-
-if st.button("🔄 Ανανέωση δεδομένων", key="refresh_energy"):
-    fetch_eurostat.clear()
-    st.rerun()
-
-
 
 if not df_filtered.empty:
     chart_style = st.radio(
@@ -148,3 +134,16 @@ if not df_filtered.empty:
         hovermode="x unified",
     )
     st.plotly_chart(fig, use_container_width=True)
+
+        with st.expander("Πίνακας δεδομένων", expanded=False):
+            st.dataframe(df_filtered, use_container_width=True)
+            st.download_button(
+                "⬇️ Λήψη CSV",
+                df_filtered.to_csv(index=False).encode("utf-8"),
+                file_name=f"energy_prices_{selected_geo}.csv",
+                mime="text/csv",
+            )
+
+if st.button("🔄 Ανανέωση δεδομένων", key="refresh_energy"):
+    fetch_eurostat.clear()
+    st.rerun()
