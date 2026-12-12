@@ -23,4 +23,9 @@ df3 = eurostat.get_data_df(
 )
 
 st.write(df3)
-st.line(df3) 
+
+col1, col2 = st.columns()
+with col1:
+    st.barchart(df3) 
+with col2:
+    st.line_chart(df3)
