@@ -6,7 +6,15 @@ st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας (Οικιακο
 st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
 
 # --- 1. Επιλογή χώρας (χρειάζεται πρώτα για το fetch) ---
-geo_options = {"Ελλάδα": "EL", "Γερμανία": "DE", "Γαλλία": "FR", "Ιταλία": "IT"}
+geo_options = {
+    "Ελλάδα": "EL",
+    "Γερμανία": "DE",
+    "Γαλλία": "FR",
+    "Ιταλία": "IT",
+    "Ισπανία": "ES",
+    "Μέσος όρος ΕΕ": "EU27_2020",
+    "Ηνωμένο Βασίλειο": "UK",
+}
 selected_label = st.selectbox("Χώρα", list(geo_options.keys()))
 selected_geo = geo_options[selected_label]
 
