@@ -107,7 +107,7 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
     """Μία πλήρης καρτέλα: μεμονωμένο γράφημα + σύγκριση χωρών."""
     st.link_button(
         f"🔗 Dataset: {dataset}",
-        f"https://ec.europa.eu/eurostat/databrowser/view/{dataset}/default/table",
+        f"https://europa.eu{dataset}/default/table",
     )
 
     cols = st.columns(3 if nace_map else 2)
