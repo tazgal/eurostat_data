@@ -153,27 +153,13 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
              color="Χώρα", show_text=False)
 
 
-tab_emp, tab_salary, tab_cost = st.tabs(
+tab_salary, tab_cost, tab_emp = st.tabs(
     [
     "💰 Μέσος μισθός (nama_10_fte)",
     "📈 Κόστος εργασίας (lc_lci_r2_a)",
     "📊 Απασχόληση ανά κλάδο (lfsa_eisn2)",
 ])
 
-# ==================== TAB 1: ΑΠΑΣΧΟΛΗΣΗ ====================
-with tab_emp:
-    st.subheader("Απασχολούμενοι ανά Οικονομικό Κλάδο")
-    st.caption("Πόσα άτομα (σε χιλιάδες) εργάζονται σε κάθε τομέα. "
-               "Στη σύγκριση χωρών προτίμησε τον δείκτη, γιατί οι απόλυτοι αριθμοί "
-               "διαφέρουν κατά τάξεις μεγέθους.")
-
-    st.link_button("Dataset_apasxoloumenoi","https://ec.europa.eu/eurostat/databrowser/product/page/lfsa_eisn2")
-    render_tab(
-        "emp", "lfsa_eisn2",
-        fixed=dict(unit="THS_PER", age="Y15-74", sex="T"),
-        y_label="Χιλιάδες άτομα", fmt="%{y:.0f}",
-        nace_map=NACE_EMP, allow_index=True,
-    )
 
 # ==================== TAB 2: ΜΕΣΟΣ ΜΙΣΘΟΣ ====================
 with tab_salary:
@@ -198,4 +184,18 @@ with tab_cost:
         fixed=dict(unit="PCH_PRE", lcstruct="D1_D4_MD5"),  # συνολικό κόστος εργασίας
         y_label="% μεταβολή", fmt="%{y:.1f}%",
         nace_map=NACE_COST,
+    )
+
+# ==================== TAB 3: ΑΠΑΣΧΟΛΗΣΗ ====================
+with tab_emp:
+    st.subheader("Απασχολούμενοι ανά Οικονομικό Κλάδο")
+    st.caption("Πόσα άτομα (σε χιλιάδες) εργάζονται σε κάθε τομέα. "
+               "Στη σύγκριση χωρών προτίμησε τον δείκτη, γιατί οι απόλυτοι αριθμοί "
+               "διαφέρουν κατά τάξεις μεγέθους.")
+
+    render_tab(
+        "emp", "lfsa_eisn2",
+        fixed=dict(unit="THS_PER", age="Y15-74", sex="T"),
+        y_label="Χιλιάδες άτομα", fmt="%{y:.0f}",
+        nace_map=NACE_EMP, allow_index=True,
     )
