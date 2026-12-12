@@ -9,12 +9,8 @@ st.caption("Δεδομένα από τη Eurostat: απασχόληση ανά �
 SINCE = "2010"
 
 GEO_OPTIONS = {
-    "Ελλάδα": "EL",
-    "Γερμανία": "DE",
-    "Γαλλία": "FR",
-    "Ιταλία": "IT",
-    "Ισπανία": "ES",
-    "Πορτογαλία": "PT",
+    "Ελλάδα": "EL", "Γερμανία": "DE", "Γαλλία": "FR",
+    "Ιταλία": "IT", "Ισπανία": "ES", "Πορτογαλία": "PT",
     "Μέσος όρος ΕΕ": "EU27_2020",
 }
 
@@ -28,7 +24,6 @@ NACE_EMP = {
     "Χρηματοοικονομικά & ασφάλειες (K)": "K",
     "Δημόσια διοίκηση, εκπαίδευση, υγεία (O-Q)": "O-Q",
 }
-
 NACE_COST = {
     "Σύνολο οικονομίας (εκτός O)": "B-S_X_O",
     "Βιομηχανία (B-E)": "B-E",
@@ -47,12 +42,12 @@ def load(dataset: str, **filters) -> pd.DataFrame:
 
 
 def get_series(dataset: str, **filters):
-    """Επιστρέφει DataFrame [time, value] με ΜΙΑ τιμή ανά έτος, ή None."""
+    """Επιστρέφει DataFrame (time, value) με ΜΙΑ τιμή ανά έτος, ή None."""
     df = load(dataset, sinceTimePeriod=SINCE, **filters)
     if df is None or df.empty:
         st.warning("Δεν βρέθηκαν δεδομένα για αυτόν τον συνδυασμό.")
         return None
-    df = df[["time", "value"]].dropna().sort_values("time")
+    df = df.loc[:, ("time", "value")].dropna().sort_values("time")
     if df["time"].duplicated().any():
         st.error(
             "Το φίλτρο επέστρεψε περισσότερες από μία τιμές ανά έτος· "
@@ -68,20 +63,11 @@ def draw(df, kind, title, y_label, fmt, color=None, show_text=True):
     if kind == "Γραμμή":
         fig = px.line(df, x="time", y="value", color=color, markers=True, title=title)
         if show_text:
-            fig.update_traces(
-                mode="lines+markers+text",
-                texttemplate=fmt,
-                textposition="top center",
-            )
+            fig.update_traces(mode="lines+markers+text", texttemplate=fmt,
+                              textposition="top center")
     else:
-        fig = px.bar(
-            df,
-            x="time",
-            y="value",
-            color=color,
-            title=title,
-            barmode="group" if color else "relative",
-        )
+        fig = px.bar(df, x="time", y="value", color=color, title=title,
+                     barmode="group" if color else "relative")
         if show_text:
             fig.update_traces(texttemplate=fmt, textposition="outside")
     fig.update_layout(xaxis_title="Έτος", yaxis_title=y_label, hovermode="x unified")
@@ -91,7 +77,7 @@ def draw(df, kind, title, y_label, fmt, color=None, show_text=True):
 def to_index(df_all: pd.DataFrame):
     """Δείκτης = 100 στο πρώτο έτος που έχουν όλες οι επιλεγμένες χώρες."""
     base_year = df_all.groupby("Χώρα")["time"].min().max()
-    out = []
+    out = list()
     for _, g in df_all.groupby("Χώρα"):
         base = g.loc[g["time"] == base_year, "value"]
         if base.empty or base.iloc[0] == 0:
@@ -120,9 +106,7 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
             nace_label = st.selectbox("Κλάδος", list(nace_map), key=f"{prefix}_nace")
             extra["nace_r2"] = nace_map[nace_label]
     with cols[-1]:
-        kind = st.radio(
-            "Γράφημα", ["Γραμμή", "Ράβδοι"], horizontal=True, key=f"{prefix}_chart"
-        )
+        kind = st.radio("Γράφημα", ("Γραμμή", "Ράβδοι"), horizontal=True, key=f"{prefix}_chart")
 
     suffix = f" / {nace_label}" if nace_label else ""
     with st.spinner("Φόρτωση…"):
@@ -133,31 +117,21 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
     # ---------- Σύγκριση χωρών ----------
     st.divider()
     st.markdown("### 🔍 Σύγκριση χωρών" + (" (ίδιος κλάδος)" if nace_map else ""))
-    chosen = st.multiselect(
-        "Χώρες",
-        list(GEO_OPTIONS),
-        default=["Ελλάδα", "Μέσος όρος ΕΕ"],
-        key=f"{prefix}_cmp",
-    )
+    chosen = st.multiselect("Χώρες", list(GEO_OPTIONS),
+                            default=("Ελλάδα", "Μέσος όρος ΕΕ"), key=f"{prefix}_cmp")
     mode = "Απόλυτες τιμές"
     if allow_index:
-        mode = st.radio(
-            "Εμφάνιση",
-            ["Απόλυτες τιμές", "Δείκτης (έτος βάσης = 100)"],
-            horizontal=True,
-            key=f"{prefix}_mode",
-        )
+        mode = st.radio("Εμφάνιση", ("Απόλυτες τιμές", "Δείκτης (έτος βάσης = 100)"),
+                        horizontal=True, key=f"{prefix}_mode")
     if not chosen:
         return
 
-    frames = []
+    frames = list()
     for label in chosen:
-        d = load(
-            dataset, sinceTimePeriod=SINCE, geo=GEO_OPTIONS[label], **fixed, **extra
-        )
+        d = load(dataset, sinceTimePeriod=SINCE, geo=GEO_OPTIONS[label], **fixed, **extra)
         if d is None or d.empty:
             continue
-        d = d[["time", "value"]].dropna().copy()
+        d = d.loc[:, ("time", "value")].dropna().copy()
         if d["time"].duplicated().any():
             st.error(f"{label}: πολλαπλές τιμές ανά έτος — έλεγξε τα φίλτρα.")
             continue
@@ -170,141 +144,50 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
     df_all = pd.concat(frames, ignore_index=True).sort_values("time")
     if mode.startswith("Δείκτης"):
         df_all, base_year = to_index(df_all)
-        draw(
-            df_all,
-            "Γραμμή",
-            f"{y_label} — δείκτης ({base_year} = 100){suffix}",
-            f"Δείκτης ({base_year} = 100)",
-            "%{y:.0f}",
-            color="Χώρα",
-            show_text=False,
-        )
+        draw(df_all, "Γραμμή", f"{y_label} — δείκτης ({base_year} = 100){suffix}",
+             f"Δείκτης ({base_year} = 100)", "%{y:.0f}", color="Χώρα", show_text=False)
     else:
-        draw(
-            df_all,
-            "Γραμμή",
-            f"{y_label} — Σύγκριση{suffix}",
-            y_label,
-            fmt,
-            color="Χώρα",
-            show_text=False,
-        )
-
-
-def get_real_salary_series(geo_code: str, base_year: int = 2015):
-    """Υπολογίζει τον πραγματικό μισθό αποπληθωρίζοντας το nama_10_fte με το prc_hicp_aind."""
-    df_sal = load("nama_10_fte", sinceTimePeriod=SINCE, geo=geo_code, unit="EUR")
-    df_hicp = load(
-        "prc_hicp_aind",
-        sinceTimePeriod=SINCE,
-        geo=geo_code,
-        unit="INX_A_AVG",
-        coicop="CP00",
-    )
-
-    if df_sal is None or df_sal.empty or df_hicp is None or df_hicp.empty:
-        return None
-
-    df_sal = df_sal[["time", "value"]].dropna().rename(columns={"value": "nominal"})
-    df_hicp = df_hicp[["time", "value"]].dropna().rename(columns={"value": "hicp"})
-
-    df = pd.merge(df_sal, df_hicp, on="time").sort_values("time")
-    if df.empty:
-        return None
-
-    df["year_int"] = df["time"].astype(str).str[:4].astype(int)
-    base_row = df[df["year_int"] == base_year]
-
-    if not base_row.empty:
-        base_hicp = base_row["hicp"].iloc[0]
-        df["adj_hicp"] = (df["hicp"] / base_hicp) * 100
-    else:
-        df["adj_hicp"] = df["hicp"]
-
-    df["value"] = (df["nominal"] / df["adj_hicp"]) * 100
-    return df[["time", "value"]].reset_index(drop=True)
+        draw(df_all, "Γραμμή", f"{y_label} — Σύγκριση{suffix}", y_label, fmt,
+             color="Χώρα", show_text=False)
 
 
 # ==================== ΚΑΡΤΕΛΕΣ (TABS) ====================
 tab_salary, tab_cost, tab_emp = st.tabs(
-    [
+    (
         "💰 Μέσος μισθός (nama_10_fte)",
         "📈 Κόστος εργασίας (lc_lci_r2_a)",
         "📊 Απασχόληση ανά κλάδο (lfsa_eisn2)",
-    ]
+    )
 )
 
-
-# ==================== TAB 1: ΜΕΣΟΣ ΜΙΣΘΟΣ ====================
 with tab_salary:
     st.subheader("Μέσος Ετήσιος Μισθός (Πλήρους Απασχόλησης)")
-
-    sal_type = st.radio(
-        "Επιλογή υπολογισμού:",
-        [
-            "Ονομαστικός μισθός (τρέχουσες τιμές)",
-            "Πραγματικός μισθός (αποπληθωρισμένος με HICP)",
-        ],
-        horizontal=True,
-        key="sal_type_radio",
+    st.caption("Μέσο ετήσιο εισόδημα ανά εργαζόμενο σε ονομαστικά ευρώ. "
+               "Τα ονομαστικά ευρώ δεν αντανακλούν διαφορές τιμών μεταξύ χωρών· "
+               "για συγκρίσεις αγοραστικής δύναμης χρειάζονται PPS ή πραγματικοί μισθοί.")
+    render_tab(
+        "sal", "nama_10_fte",
+        fixed=dict(unit="EUR"),
+        y_label="Ευρώ", fmt="€%{y:,.0f}",
+        allow_index=True,
     )
 
-    if sal_type.startswith("Ονομαστικός"):
-        st.caption(
-            "Μέσο ετήσιο εισόδημα ανά εργαζόμενο σε ονομαστικά ευρώ. "
-            "Δεν λαμβάνει υπόψη τον πληθωρισμό."
-        )
-        render_tab(
-            "sal",
-            "nama_10_fte",
-            fixed=dict(unit="EUR"),
-            y_label="Ευρώ",
-            fmt="€%{y:,.0f}",
-            allow_index=True,
-        )
-    else:
-        base_yr = st.selectbox(
-            "Έτος βάσης σταθερών τιμών (αγοραστική δύναμη έτους):",
-,
-            index=0,
-            key="sal_base_yr",
-        )
-        st.caption(
-            f"Μέσος ετήσιος μισθός προσαρμοσμένος στον πληθωρισμό "
-            f"(σε σταθερά ευρώ έτους {base_yr}, βάσει δείκτη HICP)."
-        )
+with tab_cost:
+    st.subheader("Δείκτης Κόστους Εργασίας ανά Κλάδο")
+    st.caption("Ετήσιος δείκτης κόστους εργασίας (2020 = 100).")
+    render_tab(
+        "cost", "lc_lci_r2_a",
+        fixed=dict(unit="I20", s_adj="CA", lcstruct="D1_D4_MD5"),
+        y_label="Δείκτης (2020 = 100)", fmt="%{y:.1f}",
+        nace_map=NACE_COST, allow_index=True,
+    )
 
-        col1, col2 = st.columns(2)
-        with col1:
-            geo_label = st.selectbox("Χώρα", list(GEO_OPTIONS), key="real_sal_geo")
-        with col2:
-            kind = st.radio(
-                "Γράφημα",
-                ["Γραμμή", "Ράβδοι"],
-                horizontal=True,
-                key="real_sal_chart",
-            )
-
-        with st.spinner("Φόρτωση και αποπληθωρισμός…"):
-            df_real = get_real_salary_series(GEO_OPTIONS[geo_label], base_year=base_yr)
-
-        if df_real is not None and not df_real.empty:
-            draw(
-                df_real,
-                kind,
-                f"Πραγματικός Μισθός (τιμές {base_yr}) — {geo_label}",
-                f"Σταθερά Ευρώ ({base_yr})",
-                "€%{y:,.0f}",
-            )
-        else:
-            st.warning(
-                "Δεν βρέθηκαν επαρκή δεδομένα (μισθού ή πληθωρισμού) για αυτή τη χώρα."
-            )
-
-        # Σύγκριση χωρών (Πραγματικός μισθός)
-        st.divider()
-        st.markdown("### 🔍 Σύγκριση χωρών (Πραγματικός μισθός)")
-        chosen = st.multiselect(
-            "Χώρες",
-            list(GEO_OPTIONS),
-            default=["Ελλάδα", "Μέσος όρος ΕΕ"],
+with tab_emp:
+    st.subheader("Απασχόληση ανά Κλάδο Οικονομικής Δραστηριότητας")
+    st.caption("Απασχολούμενοι (15–64 ετών) σε χιλιάδες άτομα.")
+    render_tab(
+        "emp", "lfsa_eisn2",
+        fixed=dict(unit="THS_PER", sex="T", age="Y15-64"),
+        y_label="Χιλιάδες άτομα", fmt="%{y:,.0f}",
+        nace_map=NACE_EMP, allow_index=True,
+    )
