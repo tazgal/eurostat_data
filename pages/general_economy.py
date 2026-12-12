@@ -66,13 +66,13 @@ with tab_overview:
         )
         debt_val = latest_value(df_debt_ov)
 
-        # 4. Ισοζύγιο τρεχουσών συναλλαγών (% ΑΕΠ)
+        # 4. Ισοζύγιο τρεχουσών συναλλαγών (% ΑΕΠ) — ΔΙΟΡΘΩΣΗ: bop_gdp6_q + partner
         df_bop_ov = fetch_eurostat(
             "bop_gdp6_q", geo=code_ov,
             bop_item="CA", stk_flow="BAL", unit="PC_GDP",
+            partner="WRL_REST",
             sinceTimePeriod="2020-Q1",
         )
-       
         bop_val = latest_value(df_bop_ov)
 
         # 5. Πληθωρισμός (ΕνΔΤΚ, ετήσιος %)
@@ -196,21 +196,26 @@ with tab_bop:
     st.subheader("Ισοζύγιο Τρεχουσών Συναλλαγών")
     st.caption("Δείχνει αν μια χώρα είναι καθαρός εξαγωγέας (πλεόνασμα) ή εισαγωγέας (έλλειμμα) κεφαλαίων. Θετικό = εισροή κεφαλαίων, αρνητικό = εκροή.")
 
-    st.link_button("🔗 Dataset: bop_c6_a", "https://ec.europa.eu/eurostat/databrowser/view/bop_c6_a/default/table")
+    st.link_button("🔗 Dataset: bop_gdp6_q", "https://ec.europa.eu/eurostat/databrowser/view/bop_gdp6_q/default/table")
 
     sel_bop = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="bop_geo")
     code_bop = GEO_OPTIONS[sel_bop]
 
     with st.spinner("Φόρτωση…"):
-        df_bop = fetch_eurostat("bop_c6_a", geo=code_bop, bop_item="CA",
-                                unit="PC_GDP", sinceTimePeriod="2010")
+        # ΔΙΟΡΘΩΣΗ: bop_gdp6_q + partner="WRL_REST"
+        df_bop = fetch_eurostat(
+            "bop_gdp6_q", geo=code_bop,
+            bop_item="CA", stk_flow="BAL", unit="PC_GDP",
+            partner="WRL_REST",
+            sinceTimePeriod="2010-Q1",
+        )
 
     if df_bop.empty:
         st.warning("Δεν βρέθηκαν δεδομένα.")
     else:
         df_bop = df_bop[["time", "value"]].rename(columns={"value": "% ΑΕΠ"}).sort_values("time")
         fig_bop = px.bar(df_bop, x="time", y="% ΑΕΠ", title=f"Ισοζύγιο τρεχ. συναλ. — {sel_bop}")
-        fig_bop.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ")
+        fig_bop.update_layout(xaxis_title="Τρίμηνο", yaxis_title="% ΑΕΠ")
         st.plotly_chart(fig_bop, use_container_width=True)
 
     st.divider()
@@ -218,12 +223,17 @@ with tab_bop:
     cmp_bop = st.multiselect("Χώρες", list(GEO_OPTIONS.keys()),
                              default=["Ελλάδα", "Μέσος όρος ΕΕ"], key="bop_cmp")
     if cmp_bop:
-        df_all_bop = fetch_multi("bop_c6_a", {k: GEO_OPTIONS[k] for k in cmp_bop},
-                                 bop_item="CA", unit="PC_GDP", sinceTimePeriod="2010")
+        # ΔΙΟΡΘΩΣΗ: bop_gdp6_q + partner="WRL_REST"
+        df_all_bop = fetch_multi(
+            "bop_gdp6_q", {k: GEO_OPTIONS[k] for k in cmp_bop},
+            bop_item="CA", stk_flow="BAL", unit="PC_GDP",
+            partner="WRL_REST",
+            sinceTimePeriod="2010-Q1",
+        )
         if not df_all_bop.empty:
             fig_cmp_bop = px.line(df_all_bop, x="time", y="value", color="Χώρα", markers=True,
                                   title="Ισοζύγιο τρεχ. συναλ. — Σύγκριση (% ΑΕΠ)")
-            fig_cmp_bop.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ", hovermode="x unified")
+            fig_cmp_bop.update_layout(xaxis_title="Τρίμηνο", yaxis_title="% ΑΕΠ", hovermode="x unified")
             st.plotly_chart(fig_cmp_bop, use_container_width=True)
 
 # ==================== TAB 4: ΤΙΜΕΣ ====================
