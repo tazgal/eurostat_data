@@ -24,8 +24,15 @@ df3 = eurostat.get_data_df(
 
 st.write(df3)
 
-col1, col2 = st.columns()
+# 1. Βρίσκουμε τις στήλες των ετών και τη στήλη της χώρας (geo\TIME_PERIOD)
+geo_col = [c for c in df3.columns if "geo" in c][0]
+year_cols = [c for c in df3.columns if c.isdigit()]
+
+# 2. Περιστρέφουμε τον πίνακα ώστε τα έτη να γίνουν άξονας Χ (index) και οι χώρες στήλες
+df_chart = df3.set_index(geo_col)[year_cols].T
+
+col1, col2 = st.columns(2)
 with col1:
-    st.barchart(df3) 
+    st.bar_chart(df_chart)
 with col2:
-    st.line_chart(df3)
+    st.line_chart(df_chart)
