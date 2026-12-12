@@ -155,38 +155,96 @@ with tab_gov:
 
     st.link_button("🔗 Dataset: gov_10dd_edpt1", "https://ec.europa.eu/eurostat/databrowser/view/gov_10dd_edpt1/default/table")
 
-    col_go1, col_go2 = st.columns(2)
-    with col_go1:
-        sel_gov = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="gov_geo")
-        code_gov = GEO_OPTIONS[sel_gov]
-    with col_go2:
-        gov_item = st.selectbox("Δείκτης", ["Έλλειμμα/Πλεόνασμα", "Χρέος"], key="gov_item")
-        gov_na = "B9" if gov_item == "Έλλειμμα/Πλεόνασμα" else "GD"
+    sel_gov = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="gov_geo")
+    code_gov = GEO_OPTIONS[sel_gov]
 
     with st.spinner("Φόρτωση…"):
-        df_gov = fetch_eurostat("gov_10dd_edpt1", geo=code_gov, unit="PC_GDP",
-                                na_item=gov_na, sinceTimePeriod="2010")
+        df_def = fetch_eurostat("gov_10dd_edpt1", geo=code_gov, unit="PC_GDP",
+                                na_item="B9", sinceTimePeriod="2010")
+        df_debt = fetch_eurostat("gov_10dd_edpt1", geo=code_gov, unit="PC_GDP",
+                                 na_item="GD", sinceTimePeriod="2010")
 
-    if df_gov.empty:
-        st.warning("Δεν βρέθηκαν δεδομένα.")
-    else:
-        df_gov = df_gov[["time", "value"]].rename(columns={"value": "% ΑΕΠ"}).sort_values("time")
-        fig_gov = px.bar(df_gov, x="time", y="% ΑΕΠ", title=f"{gov_item} — {sel_gov}")
-        fig_gov.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ")
-        st.plotly_chart(fig_gov, use_container_width=True)
+    # --- Μεμονωμένη χώρα: δύο γραφήματα δίπλα-δίπλα ---
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        if not df_def.empty:
+            # Καθαρισμός διπλοεγγραφών (κρατάμε την τελευταία τιμή ανά έτος)
+            d_def = (
+                df_def[["time", "value"]]
+                .rename(columns={"value": "Έλλειμμα/Πλεόνασμα (% ΑΕΠ)"})
+                .sort_values("time")
+                .groupby("time", as_index=False)
+                .last()
+            )
+            # Χρωματισμός ανάλογα με το πρόσημο (πράσινο για πλεόνασμα, κόκκινο για έλλειμμα)
+            d_def["Κατάσταση"] = d_def["Έλλειμμα/Πλεόνασμα (% ΑΕΠ)"].apply(
+                lambda x: "Πλεόνασμα" if x >= 0 else "Έλλειμμα"
+            )
+            fig_def = px.bar(
+                d_def, x="time", y="Έλλειμμα/Πλεόνασμα (% ΑΕΠ)",
+                color="Κατάσταση",
+                color_discrete_map={"Πλεόνασμα": "green", "Έλλειμμα": "red"},
+                title=f"Έλλειμμα/Πλεόνασμα — {sel_gov}",
+            )
+            fig_def.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ", showlegend=False)
+            st.plotly_chart(fig_def, use_container_width=True)
+        else:
+            st.warning("Δεν βρέθηκαν δεδομένα ελλείμματος.")
 
+    with col2:
+        if not df_debt.empty:
+            # Καθαρισμός διπλοεγγραφών
+            d_debt = (
+                df_debt[["time", "value"]]
+                .rename(columns={"value": "Χρέος (% ΑΕΠ)"})
+                .sort_values("time")
+                .groupby("time", as_index=False)
+                .last()
+            )
+            fig_debt = px.bar(
+                d_debt, x="time", y="Χρέος (% ΑΕΠ)",
+                title=f"Χρέος — {sel_gov}",
+                color="Χρέος (% ΑΕΠ)", color_continuous_scale="Reds",
+            )
+            fig_debt.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ", showlegend=False)
+            st.plotly_chart(fig_debt, use_container_width=True)
+        else:
+            st.warning("Δεν βρέθηκαν δεδομένα χρέους.")
+
+    # --- Σύγκριση χωρών ---
     st.divider()
     st.markdown("### 🔍 Σύγκριση χωρών")
+
+    gov_indicator = st.radio("Δείκτης σύγκρισης", ["Έλλειμμα/Πλεόνασμα", "Χρέος"],
+                             horizontal=True, key="gov_cmp_indicator")
+    gov_na_cmp = "B9" if gov_indicator == "Έλλειμμα/Πλεόνασμα" else "GD"
+
     cmp_gov = st.multiselect("Χώρες", list(GEO_OPTIONS.keys()),
                              default=["Ελλάδα", "Μέσος όρος ΕΕ"], key="gov_cmp")
+    
     if cmp_gov:
         df_all_gov = fetch_multi("gov_10dd_edpt1", {k: GEO_OPTIONS[k] for k in cmp_gov},
-                                 unit="PC_GDP", na_item=gov_na, sinceTimePeriod="2010")
+                                 unit="PC_GDP", na_item=gov_na_cmp, sinceTimePeriod="2010")
+        
         if not df_all_gov.empty:
-            fig_cmp_gov = px.line(df_all_gov, x="time", y="value", color="Χώρα", markers=True,
-                                  title=f"{gov_item} — Σύγκριση (% ΑΕΠ)")
+            # ΔΙΟΡΘΩΣΗ: Ομαδοποίηση για να κρατήσουμε μόνο την τελευταία τιμή ανά (time, Χώρα)
+            # Αυτό εξαλείφει τις πολλαπλές γραμμές που οφείλονται σε αναθεωρήσεις δεδομένων
+            df_all_gov_clean = (
+                df_all_gov
+                .sort_values("time")
+                .groupby(["time", "Χώρα"], as_index=False)
+                .last()
+            )
+
+            fig_cmp_gov = px.line(
+                df_all_gov_clean, x="time", y="value", color="Χώρα", markers=True,
+                title=f"{gov_indicator} — Σύγκριση (% ΑΕΠ)",
+            )
             fig_cmp_gov.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ", hovermode="x unified")
             st.plotly_chart(fig_cmp_gov, use_container_width=True)
+        else:
+            st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
 
 # ==================== TAB 3: ΙΣΟΖΥΓΙΟ ΠΛΗΡΩΜΩΝ ====================
 with tab_bop:
