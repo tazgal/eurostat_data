@@ -96,7 +96,7 @@ else:
             st.subheader("Σύγκριση ανά περίοδο")
             st.bar_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
 
-
+st.subheader("Διαδραστικό γράφημα")
 if not df_filtered.empty:
     chart_style = st.radio(
         "Τύπος γραφήματος",
