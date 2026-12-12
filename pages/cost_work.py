@@ -16,7 +16,7 @@ df3 = eurostat.get_data_df(
     "nama_10_fte",
     filter_pars={
         "unit": "EUR",
-        "geo": ("EL", "DE"),
+        "geo": ["EL", "DE"],
         "startPeriod": 2010,  # Από το 2010 και μετά (δέχεται string "2010" ή int 2010)
         # "endPeriod": 2024,  # Προαιρετικά: έως ποιο έτος
     },
