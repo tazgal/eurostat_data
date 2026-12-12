@@ -350,8 +350,8 @@ with tab_industry:
 # ==================== TAB 3: ΕΝΕΡΓΕΙΑΚΟ ΙΣΟΖΥΓΙΟ ====================
 
 with tab_balance:
-    st.subheader("Ενεργειακό Ισοζύγιο (nrg_bal_s)")
-    st.caption("Σύνθεση διαθέσιμης ενέργειας και μερίδιο ανανεώσιμων πηγών")
+    st.subheader("Ενεργειακό Ισοζύγιο")
+    st.caption("Dataset: nrg_bal_s - Σύνθεση διαθέσιμης ενέργειας και μερίδιο ανανεώσιμων πηγών")
 
     st.link_button(
         "🔗 Άνοιγμα dataset στη Eurostat",
