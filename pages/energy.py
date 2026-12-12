@@ -7,7 +7,7 @@ from utils import fetch_eurostat
 st.title("⚡ Δεδομένα Ηλεκτρικής Ενέργειας - Καυσίμων")
 st.caption("Δεδομένα από το Eurostat API")
 
-tab_home, tab_industry, tab_balance, tab_flows = st.tabs([
+tab_home, tab_industry, tab_balance, tab_flows, tab_map = st.tabs([
     "🏠 Οικιακοί",
     "🏭 Βιομηχανικοί",
     "⚖️ Σύνθεση Ενέργειας & ΑΠΕ",
