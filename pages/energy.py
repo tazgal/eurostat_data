@@ -12,6 +12,7 @@ tab_home, tab_industry, tab_balance, tab_flows = st.tabs([
     "🏭 Βιομηχανικοί",
     "⚖️ Σύνθεση Ενέργειας & ΑΠΕ",
     "🔄 Ροές Ισοζυγίου",
+    "🗺️ Χάρτης"
 ])
 
 # ==================== TAB 1: ΟΙΚΙΑΚΟΙ ====================
@@ -628,3 +629,108 @@ with tab_flows:
                     .round(0)
                 )
                 st.dataframe(summary_f, use_container_width=True)
+
+# ==================== TAB 5: ΧΑΡΤΗΣ ====================
+with tab_map:
+    st.subheader("🗺️ Γεωγραφική Κατανομή Τιμών Ενέργειας")
+    st.caption("Επιλέξτε δείκτη και έτος για να δείτε την κατάσταση ανά χώρα")
+
+    # Φόρτωση GeoJSON (με cache)
+    @st.cache_data
+    def load_nuts_geojson():
+        import json
+        with open("nuts0.geojson", "r", encoding="utf-8") as f:
+            return json.load(f)
+
+    try:
+        nuts_geojson = load_nuts_geojson()
+    except FileNotFoundError:
+        st.error("Δεν βρέθηκε το αρχείο nuts0.geojson. Κατεβάστε το από τη σελίδα NUTS 2024 του GISCO και τοποθετήστε το στον φάκελο του έργου.")
+        st.stop()
+
+    # Επιλογή δείκτη και έτους
+    col_map1, col_map2 = st.columns(2)
+    with col_map1:
+        map_indicator = st.selectbox(
+            "Δείκτης",
+            ["Τιμή οικιακής ηλεκτρικής ενέργειας (€/kWh)", "Μερίδιο ανανεώσιμων πηγών (%)"],
+            key="map_indicator",
+        )
+    with col_map2:
+        map_year = st.selectbox("Έτος", list(range(2024, 2014, -1)), key="map_year")
+
+    # Λήψη δεδομένων για όλες τις χώρες της ΕΕ
+    eu_countries = {
+        "AT": "Αυστρία", "BE": "Βέλγιο", "BG": "Βουλγαρία", "HR": "Κροατία",
+        "CY": "Κύπρος", "CZ": "Τσεχία", "DK": "Δανία", "EE": "Εσθονία",
+        "FI": "Φινλανδία", "FR": "Γαλλία", "DE": "Γερμανία", "EL": "Ελλάδα",
+        "HU": "Ουγγαρία", "IE": "Ιρλανδία", "IT": "Ιταλία", "LV": "Λετονία",
+        "LT": "Λιθουανία", "LU": "Λουξεμβούργο", "MT": "Μάλτα", "NL": "Ολλανδία",
+        "PL": "Πολωνία", "PT": "Πορτογαλία", "RO": "Ρουμανία", "SK": "Σλοβακία",
+        "SI": "Σλοβενία", "ES": "Ισπανία", "SE": "Σουηδία",
+    }
+
+    map_data = []
+    with st.spinner("Φόρτωση δεδομένων χάρτη…"):
+        for code, name in eu_countries.items():
+            try:
+                if map_indicator.startswith("Τιμή"):
+                    # Χρήση nrg_pc_204 (οικιακές τιμές), ζώνη 2500-4999 kWh, με φόρους
+                    df_c = fetch_eurostat(
+                        "nrg_pc_204", unit="KWH", geo=code, currency="EUR",
+                        sinceTimePeriod=f"{map_year}-S1", untilTimePeriod=f"{map_year}-S2",
+                        nrg_cons="KWH2500-4999", tax="I_TAX",
+                    )
+                    if not df_c.empty:
+                        # Λήψη της πιο πρόσφατης διαθέσιμης τιμής του έτους
+                        val = df_c.sort_values("time")["value"].iloc[-1]
+                        map_data.append({"geo": code, "value": val, "name": name})
+                else:
+                    # Χρήση nrg_bal_s για μερίδιο ανανεώσιμων πηγών
+                    df_ren = fetch_eurostat(
+                        "nrg_bal_s", unit="GWH", geo=code, nrg_bal="GAE", siec="RA000",
+                        sinceTimePeriod=str(map_year), untilTimePeriod=str(map_year),
+                    )
+                    df_total = fetch_eurostat(
+                        "nrg_bal_s", unit="GWH", geo=code, nrg_bal="GAE", siec="TOTAL",
+                        sinceTimePeriod=str(map_year), untilTimePeriod=str(map_year),
+                    )
+                    if not df_ren.empty and not df_total.empty:
+                        share = (df_ren["value"].iloc[0] / df_total["value"].iloc[0]) * 100
+                        map_data.append({"geo": code, "value": share, "name": name})
+            except Exception:
+                continue
+
+    if not map_data:
+        st.warning(f"Δεν βρέθηκαν δεδομένα για το έτος {map_year}.")
+    else:
+        df_map = pd.DataFrame(map_data)
+
+        # Δημιουργία χάρτη
+        if map_indicator.startswith("Τιμή"):
+            color_scale = "Viridis"
+            color_label = "Τιμή (€/kWh)"
+        else:
+            color_scale = "Greens"
+            color_label = "Μερίδιο (%)"
+
+        fig_map = px.choropleth(
+            df_map,
+            geojson=nuts_geojson,
+            locations="geo",
+            featureidkey="properties.NUTS_ID",  # Πεδίο κωδικού χώρας στο GeoJSON
+            color="value",
+            color_continuous_scale=color_scale,
+            scope="europe",
+            labels={"value": color_label, "name": "Χώρα"},
+            hover_name="name",
+            title=f"{map_indicator} — {map_year}",
+        )
+        fig_map.update_geos(fitbounds="locations", visible=False)
+        fig_map.update_layout(margin={"r": 0, "t": 40, "l": 0, "b": 0})
+        st.plotly_chart(fig_map, use_container_width=True)
+
+        # Πίνακας δεδομένων
+        with st.expander("Πίνακας δεδομένων χάρτη", expanded=False):
+            df_table = df_map[["name", "value"]].rename(columns={"name": "Χώρα", "value": color_label})
+            st.dataframe(df_table.sort_values(color_label, ascending=False), use_container_width=True)
