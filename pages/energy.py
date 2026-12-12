@@ -1,3 +1,11 @@
+Ακολουθεί ο **πλήρης κώδικας** για το `pages/energy.py` με:
+
+- **4 tabs**: Οικιακοί, Βιομηχανικοί, Σύνθεση Ενέργειας & ΑΠΕ, Ροές Ισοζυγίου
+- **GWh** ως μονάδα στο τέταρτο tab
+- **Συγκρίσεις** σε όλα τα tabs (multiselect χωρών, φίλτρα, τύποι γραφημάτων, πίνακες σύνοψης)
+- **Μοναδικά `key`** σε όλα τα widget για αποφυγή `StreamlitDuplicateElementId`
+
+```python
 import streamlit as st
 import pandas as pd
 import plotly.express as px
@@ -6,7 +14,12 @@ from utils import fetch_eurostat
 st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας")
 st.caption("Δεδομένα από το Eurostat API")
 
-tab_home, tab_industry, tab_balance = st.tabs(["🏠 Οικιακοί", "🏭 Βιομηχανικοί", "⚖️ Ενεργειακό Ισοζύγιο"])
+tab_home, tab_industry, tab_balance, tab_flows = st.tabs([
+    "🏠 Οικιακοί",
+    "🏭 Βιομηχανικοί",
+    "⚖️ Σύνθεση Ενέργειας & ΑΠΕ",
+    "🔄 Ροές Ισοζυγίου",
+])
 
 # ==================== TAB 1: ΟΙΚΙΑΚΟΙ ====================
 with tab_home:
@@ -205,7 +218,6 @@ with tab_industry:
         "≥ 150000 MWh": "MWH150000+",
     }
 
-    # --- Ενότητα 1: Μεμονωμένη χώρα ---
     st.markdown("### Ανάλυση μεμονωμένης χώρας")
 
     col_a2, col_b2 = st.columns(2)
@@ -280,7 +292,6 @@ with tab_industry:
         fetch_eurostat.clear()
         st.rerun()
 
-    # --- Ενότητα 2: Συγκρίσεις ---
     st.divider()
     st.markdown("### 🔍 Συγκρίσεις χωρών")
 
@@ -346,12 +357,10 @@ with tab_industry:
                 )
                 st.dataframe(summary_ind, use_container_width=True)
 
-
-# ==================== TAB 3: ΕΝΕΡΓΕΙΑΚΟ ΙΣΟΖΥΓΙΟ ====================
-
+# ==================== TAB 3: ΣΥΝΘΕΣΗ ΕΝΕΡΓΕΙΑΣ & ΑΠΕ ====================
 with tab_balance:
-    st.subheader("Ενεργειακό Ισοζύγιο")
-    st.caption("Dataset: nrg_bal_s - Σύνθεση διαθέσιμης ενέργειας και μερίδιο ανανεώσιμων πηγών")
+    st.subheader("Σύνθεση Διαθέσιμης Ενέργειας & ΑΠΕ")
+    st.caption("Dataset: nrg_bal_s — Gross Available Energy (GAE)")
 
     st.link_button(
         "🔗 Άνοιγμα dataset στη Eurostat",
@@ -367,7 +376,6 @@ with tab_balance:
         "Μέσος όρος ΕΕ": "EU27_2020",
     }
 
-    # Επιλογή χώρας και έτους
     col_a_bal, col_b_bal = st.columns(2)
     with col_a_bal:
         selected_label_bal = st.selectbox("Χώρα", list(geo_options_bal.keys()), key="bal_geo")
@@ -378,53 +386,43 @@ with tab_balance:
     # --- 1. Σύνθεση ενέργειας ανά καύσιμο ---
     st.markdown("#### Σύνθεση διαθέσιμης ενέργειας (Gross Available Energy)")
 
-    # Καύσιμα (siec) και οι ετικέτες τους
     fuels = {
-        "Πετρέλαιο & παράγωγα": "O4000",
+        "Πετρέλαιο & παράγωγα": "O4000XBIO",
         "Φυσικό αέριο": "G3000",
         "Στερεά ορυκτά καύσιμα": "C0000X0350-0370",
         "Πυρηνική ενέργεια": "N900H",
         "Ανανεώσιμες πηγές": "RA000",
-        "Άλλα": "TOTAL",  # Θα το αφαιρέσουμε μετά
     }
 
     frames_bal = []
     for fuel_label, siec_code in fuels.items():
-        if fuel_label == "Άλλα":
-            continue  # Το σύνολο θα το υπολογίσουμε αλλιώς
         df_fuel = fetch_eurostat(
-            "nrg_bal_s",
-            unit="TJ",
-            geo=selected_geo_bal,
-            nrg_bal="GAE",  # Gross Available Energy
-            siec=siec_code,
+            "nrg_bal_s", unit="GWH", geo=selected_geo_bal,
+            nrg_bal="GAE", siec=siec_code,
             sinceTimePeriod=str(selected_year_bal),
             untilTimePeriod=str(selected_year_bal),
         )
         if not df_fuel.empty:
-            val = df_fuel["value"].iloc[0]
-            frames_bal.append({"Καύσιμο": fuel_label, "Τιμή (TJ)": val})
+            frames_bal.append({"Καύσιμο": fuel_label, "Τιμή (GWh)": df_fuel["value"].iloc[0]})
 
     if frames_bal:
         df_bal = pd.DataFrame(frames_bal)
-        # Υπολογισμός «Άλλων» ως διαφορά από το σύνολο
         df_total = fetch_eurostat(
-            "nrg_bal_s", unit="TJ", geo=selected_geo_bal,
+            "nrg_bal_s", unit="GWH", geo=selected_geo_bal,
             nrg_bal="GAE", siec="TOTAL",
             sinceTimePeriod=str(selected_year_bal),
             untilTimePeriod=str(selected_year_bal),
         )
         if not df_total.empty:
-            total_val = df_total["value"].iloc[0]
-            other_val = total_val - df_bal["Τιμή (TJ)"].sum()
+            other_val = df_total["value"].iloc[0] - df_bal["Τιμή (GWh)"].sum()
             if other_val > 0:
-                df_bal = pd.concat([df_bal, pd.DataFrame([{"Καύσιμο": "Άλλα", "Τιμή (TJ)": other_val}])], ignore_index=True)
+                df_bal = pd.concat(
+                    [df_bal, pd.DataFrame([{"Καύσιμο": "Άλλα", "Τιμή (GWh)": other_val}])],
+                    ignore_index=True,
+                )
 
-        # Γράφημα πίτας
         fig_pie = px.pie(
-            df_bal,
-            values="Τιμή (TJ)",
-            names="Καύσιμο",
+            df_bal, values="Τιμή (GWh)", names="Καύσιμο",
             title=f"Σύνθεση ενέργειας — {selected_label_bal} ({selected_year_bal})",
         )
         st.plotly_chart(fig_pie, use_container_width=True)
@@ -436,19 +434,16 @@ with tab_balance:
     st.divider()
     st.markdown("#### Μερίδιο ανανεώσιμων πηγών στη διαθέσιμη ενέργεια")
 
-    # Φέρνουμε δεδομένα για όλες τις χώρες σύγκρισης
     compare_geos_bal = {"Ελλάδα": "EL", "Μέσος όρος ΕΕ": "EU27_2020"}
     renewable_data = []
 
     for label, code in compare_geos_bal.items():
-        # Ανανεώσιμες (RA000)
         df_ren = fetch_eurostat(
-            "nrg_bal_s", unit="TJ", geo=code, nrg_bal="GAE", siec="RA000",
+            "nrg_bal_s", unit="GWH", geo=code, nrg_bal="GAE", siec="RA000",
             sinceTimePeriod="2015", untilTimePeriod=str(selected_year_bal),
         )
-        # Σύνολο (TOTAL)
         df_total = fetch_eurostat(
-            "nrg_bal_s", unit="TJ", geo=code, nrg_bal="GAE", siec="TOTAL",
+            "nrg_bal_s", unit="GWH", geo=code, nrg_bal="GAE", siec="TOTAL",
             sinceTimePeriod="2015", untilTimePeriod=str(selected_year_bal),
         )
         if not df_ren.empty and not df_total.empty:
@@ -470,148 +465,143 @@ with tab_balance:
     else:
         st.warning("Δεν βρέθηκαν δεδομένα για τη σύγκριση ανανεώσιμων πηγών.")
 
-st.divider()
-st.markdown("#### 🔍 Σύγκριση χωρών — μερίδιο ανανεώσιμων πηγών")
+# ==================== TAB 4: ΡΟΕΣ ΕΝΕΡΓΕΙΑΚΟΥ ΙΣΟΖΥΓΙΟΥ ====================
+with tab_flows:
+    st.subheader("Ροές Ενεργειακού Ισοζυγίου")
+    st.caption("Dataset: nrg_bal_s — Primary production, Imports/Exports, Transformation, Final consumption")
 
-compare_geos_bal = st.multiselect(
-    "Επιλέξτε χώρες για σύγκριση",
-    list(geo_options_bal.keys()),
-    default=["Ελλάδα", "Μέσος όρος ΕΕ"],
-    key="bal_compare_geos",
-)
+    st.link_button(
+        "🔗 Άνοιγμα dataset στη Eurostat",
+        "https://ec.europa.eu/eurostat/databrowser/view/nrg_bal_s/default/table",
+    )
 
-if not compare_geos_bal:
-    st.info("Επιλέξτε τουλάχιστον μία χώρα για σύγκριση.")
-else:
-    renewable_frames = []
-    for label in compare_geos_bal:
-        code = geo_options_bal[label]
-        df_ren = fetch_eurostat(
-            "nrg_bal_s", unit="TJ", geo=code, nrg_bal="GAE", siec="RA000",
-            sinceTimePeriod="2015", untilTimePeriod=str(selected_year_bal),
+    geo_options_flows = {
+        "Ελλάδα": "EL",
+        "Γερμανία": "DE",
+        "Γαλλία": "FR",
+        "Ιταλία": "IT",
+        "Ισπανία": "ES",
+        "Μέσος όρος ΕΕ": "EU27_2020",
+    }
+
+    flow_options = {
+        "Πρωτογενής παραγωγή": "PPRD",
+        "Εισαγωγές": "IMP",
+        "Εξαγωγές": "EXP",
+        "Είσοδος μετασχηματισμού": "TI_E",
+        "Έξοδος μετασχηματισμού": "TO",
+        "Τελική κατανάλωση ενέργειας": "FC_E",
+    }
+
+    siec_options_flows = {
+        "Σύνολο (όλα τα προϊόντα)": "TOTAL",
+        "Πετρέλαιο & παράγωγα": "O4000XBIO",
+        "Φυσικό αέριο": "G3000",
+        "Στερεά ορυκτά καύσιμα": "C0000X0350-0370",
+        "Ανανεώσιμες πηγές": "RA000",
+    }
+
+    st.markdown("### Ανάλυση μεμονωμένης χώρας")
+
+    col_a_f, col_b_f, col_c_f = st.columns(3)
+    with col_a_f:
+        selected_label_f = st.selectbox("Χώρα", list(geo_options_flows.keys()), key="flows_geo")
+        selected_geo_f = geo_options_flows[selected_label_f]
+    with col_b_f:
+        selected_flow_label = st.selectbox("Ροή ενέργειας", list(flow_options.keys()), key="flows_flow")
+        selected_flow = flow_options[selected_flow_label]
+    with col_c_f:
+        selected_siec_label = st.selectbox("Ενεργειακό προϊόν", list(siec_options_flows.keys()), key="flows_siec")
+        selected_siec = siec_options_flows[selected_siec_label]
+
+    with st.spinner("Φόρτωση από Eurostat…"):
+        df_flow = fetch_eurostat(
+            "nrg_bal_s", unit="GWH", geo=selected_geo_f,
+            nrg_bal=selected_flow, siec=selected_siec,
+            sinceTimePeriod="2015", untilTimePeriod="2024",
         )
-        df_total = fetch_eurostat(
-            "nrg_bal_s", unit="TJ", geo=code, nrg_bal="GAE", siec="TOTAL",
-            sinceTimePeriod="2015", untilTimePeriod=str(selected_year_bal),
-        )
-        if not df_ren.empty and not df_total.empty:
-            merged = df_ren[["time", "value"]].merge(
-                df_total[["time", "value"]], on="time", suffixes=("_ren", "_total")
-            )
-            merged["Μερίδιο (%)"] = merged["value_ren"] / merged["value_total"] * 100
-            merged["Χώρα"] = label
-            renewable_frames.append(merged[["time", "Χώρα", "Μερίδιο (%)"]])
 
-    if not renewable_frames:
-        st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
+    if df_flow.empty:
+        st.warning(f"Δεν βρέθηκαν δεδομένα για {selected_flow_label} — {selected_siec_label} ({selected_label_f}).")
     else:
-        df_ren_compare = pd.concat(renewable_frames, ignore_index=True)
-
-        cmp_chart_bal = st.radio(
-            "Τύπος γραφήματος (σύγκριση)",
-            ["Γραμμή", "Ράβδοι"],
-            horizontal=True,
-            key="bal_cmp_chart",
+        df_flow_display = (
+            df_flow[["time", "value"]].rename(columns={"value": "Τιμή (GWh)"})
+            .sort_values("time").reset_index(drop=True)
         )
+        years_f = df_flow_display["time"].astype(int)
 
-        if cmp_chart_bal == "Γραμμή":
-            fig_bal_cmp = px.line(
-                df_ren_compare, x="time", y="Μερίδιο (%)",
-                color="Χώρα", markers=True,
-                title="Σύγκριση μεριδίου ανανεώσιμων πηγών",
-            )
+        latest_f = df_flow_display.iloc[-1]["Τιμή (GWh)"]
+        prev_f = df_flow_display.iloc[-2]["Τιμή (GWh)"] if len(df_flow_display) > 1 else latest_f
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Τελευταία τιμή", f"{latest_f:,.0f} GWh", f"{latest_f - prev_f:+,.0f}", delta_color="inverse")
+        c2.metric("Μέσος όρος", f"{df_flow_display['Τιμή (GWh)'].mean():,.0f} GWh")
+        c3.metric("Μέγιστη", f"{df_flow_display['Τιμή (GWh)'].max():,.0f} GWh")
+
+        st.divider()
+
+        year_range_f = st.slider("Εύρος ετών", int(years_f.min()), int(years_f.max()),
+                                 (int(years_f.min()), int(years_f.max())), key="flows_years")
+        df_filtered_f = df_flow_display[years_f.between(year_range_f[0], year_range_f[1])].reset_index(drop=True)
+
+        if df_filtered_f.empty:
+            st.warning("Δεν υπάρχουν δεδομένα για τα επιλεγμένα φίλτρα.")
         else:
-            fig_bal_cmp = px.bar(
-                df_ren_compare, x="time", y="Μερίδιο (%)",
-                color="Χώρα", barmode="group",
-                title="Σύγκριση μεριδίου ανανεώσιμων πηγών",
+            chart_style_f = st.radio("Τύπος γραφήματος", ["Γραμμή", "Ράβδοι", "Περιοχή"],
+                                     horizontal=True, key="flows_chart_style")
+            title_f = f"{selected_flow_label} — {selected_siec_label} ({selected_label_f})"
+            if chart_style_f == "Γραμμή":
+                fig_f = px.line(df_filtered_f, x="time", y="Τιμή (GWh)", title=title_f, markers=True)
+            elif chart_style_f == "Ράβδοι":
+                fig_f = px.bar(df_filtered_f, x="time", y="Τιμή (GWh)", title=title_f)
+            else:
+                fig_f = px.area(df_filtered_f, x="time", y="Τιμή (GWh)", title=title_f)
+            fig_f.update_layout(xaxis_title="Έτος", yaxis_title="Τιμή (GWh)", hovermode="x unified")
+            st.plotly_chart(fig_f, use_container_width=True)
+
+            with st.expander("Πίνακας δεδομένων", expanded=False):
+                st.dataframe(df_filtered_f, use_container_width=True)
+                st.download_button(
+                    "⬇️ Λήψη CSV",
+                    df_filtered_f.to_csv(index=False).encode("utf-8"),
+                    file_name=f"energy_flows_{selected_geo_f}_{selected_flow}.csv", mime="text/csv",
+                )
+
+    if st.button("🔄 Ανανέωση δεδομένων", key="refresh_energy_flows"):
+        fetch_eurostat.clear()
+        st.rerun()
+
+    st.divider()
+    st.markdown("### 🔍 Συγκρίσεις χωρών")
+
+    compare_labels_f = st.multiselect(
+        "Επιλέξτε χώρες για σύγκριση",
+        list(geo_options_flows.keys()),
+        default=["Ελλάδα", "Μέσος όρος ΕΕ"],
+        key="flows_compare_geos",
+    )
+
+    if not compare_labels_f:
+        st.info("Επιλέξτε τουλάχιστον μία χώρα για σύγκριση.")
+    else:
+        frames_f = []
+        for label in compare_labels_f:
+            code = geo_options_flows[label]
+            df_c = fetch_eurostat(
+                "nrg_bal_s", unit="GWH", geo=code,
+                nrg_bal=selected_flow, siec=selected_siec,
+                sinceTimePeriod="2015", untilTimePeriod="2024",
             )
+            if not df_c.empty:
+                df_c = df_c[["time", "value"]].rename(columns={"value": "Τιμή (GWh)"})
+                df_c["Χώρα"] = label
+                frames_f.append(df_c)
 
-        fig_bal_cmp.update_layout(
-            xaxis_title="Έτος", yaxis_title="Μερίδιο (%)", hovermode="x unified"
-        )
-        st.plotly_chart(fig_bal_cmp, use_container_width=True)
+        if not frames_f:
+            st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
+        else:
+            df_all_f = pd.concat(frames_f, ignore_index=True).sort_values("time")
+            years_cmp_f = df_all_f["time"].astype(int)
 
-        # Πίνακας σύνοψης
-        summary_bal = (
-            df_ren_compare.sort_values("time")
-            .groupby("Χώρα")
-            .agg(
-                Τελευταίο=("Μερίδιο (%)", "last"),
-                Μέσο=("Μερίδιο (%)", "mean"),
-                Μέγιστο=("Μερίδιο (%)", "max"),
-            )
-            .round(2)
-        )
-        st.dataframe(summary_bal, use_container_width=True)
-
-# --- 4. Ροές Ενεργειακού Ισοζυγίου ---
-st.divider()
-st.markdown("#### 🔄 Ροές Ενεργειακού Ισοζυγίου")
-
-flow_options = {
-    "Πρωτογενής παραγωγή": "PPRD",
-    "Εισαγωγές": "IMP",
-    "Εξαγωγές": "EXP",
-    "Είσοδος μετασχηματισμού": "TI_E",
-    "Έξοδος μετασχηματισμού": "TO",
-    "Τελική κατανάλωση ενέργειας": "FC_E",
-}
-
-selected_flow_label = st.selectbox(
-    "Επιλέξτε ροή ενέργειας",
-    list(flow_options.keys()),
-    key="bal_flow_select",
-)
-selected_flow = flow_options[selected_flow_label]
-
-# Επιλογή ενεργειακού προϊόντος (SIEC)
-siec_options_bal = {
-    "Σύνολο (όλα τα προϊόντα)": "TOTAL",
-    "Πετρέλαιο & παράγωγα": "O4000XBIO",
-    "Φυσικό αέριο": "G3000",
-    "Στερεά ορυκτά καύσιμα": "C0000X0350-0370",
-    "Ανανεώσιμες πηγές": "RA000",
-}
-selected_siec_label = st.selectbox(
-    "Ενεργειακό προϊόν",
-    list(siec_options_bal.keys()),
-    key="bal_siec_select",
-)
-selected_siec = siec_options_bal[selected_siec_label]
-
-with st.spinner("Φόρτωση ροής ενέργειας…"):
-    df_flow = fetch_eurostat(
-        "nrg_bal_s",
-        unit="TJ",
-        geo=selected_geo_bal,
-        nrg_bal=selected_flow,
-        siec=selected_siec,
-        sinceTimePeriod="2015",
-        untilTimePeriod=str(selected_year_bal),
-    )
-
-if df_flow.empty:
-    st.warning(f"Δεν βρέθηκαν δεδομένα για {selected_flow_label} — {selected_siec_label}.")
-else:
-    df_flow_display = (
-        df_flow[["time", "value"]]
-        .rename(columns={"value": "Τιμή (TJ)"})
-        .sort_values("time")
-        .reset_index(drop=True)
-    )
-
-    fig_flow = px.line(
-        df_flow_display,
-        x="time",
-        y="Τιμή (TJ)",
-        markers=True,
-        title=f"{selected_flow_label} — {selected_siec_label} ({selected_label_bal})",
-    )
-    fig_flow.update_layout(
-        xaxis_title="Έτος",
-        yaxis_title="Τιμή (TJ)",
-        hovermode="x unified",
-    )
-    st.plotly_chart(fig_flow, use_container_width=True)
-    st.dataframe(df_flow_display, use_container_width=True)
+            cmp_range_f = st.slider("Εύρος ετών (σύγκριση)", int(years_cmp_f.min()), int(years_cmp_f.max()),
+                                    (int(years_cmp_f.min()), int(years_cmp_f.max())), key="flows_cmp_years")
+            df_cmp_f = df_all_f[years_cmp_f
