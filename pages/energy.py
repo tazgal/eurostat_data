@@ -469,3 +469,78 @@ with tab_balance:
         st.plotly_chart(fig_ren, use_container_width=True)
     else:
         st.warning("Δεν βρέθηκαν δεδομένα για τη σύγκριση ανανεώσιμων πηγών.")
+
+st.divider()
+st.markdown("#### 🔍 Σύγκριση χωρών — μερίδιο ανανεώσιμων πηγών")
+
+compare_geos_bal = st.multiselect(
+    "Επιλέξτε χώρες για σύγκριση",
+    list(geo_options_bal.keys()),
+    default=["Ελλάδα", "Μέσος όρος ΕΕ"],
+    key="bal_compare_geos",
+)
+
+if not compare_geos_bal:
+    st.info("Επιλέξτε τουλάχιστον μία χώρα για σύγκριση.")
+else:
+    renewable_frames = []
+    for label in compare_geos_bal:
+        code = geo_options_bal[label]
+        df_ren = fetch_eurostat(
+            "nrg_bal_s", unit="TJ", geo=code, nrg_bal="GAE", siec="RA000",
+            sinceTimePeriod="2015", untilTimePeriod=str(selected_year_bal),
+        )
+        df_total = fetch_eurostat(
+            "nrg_bal_s", unit="TJ", geo=code, nrg_bal="GAE", siec="TOTAL",
+            sinceTimePeriod="2015", untilTimePeriod=str(selected_year_bal),
+        )
+        if not df_ren.empty and not df_total.empty:
+            merged = df_ren[["time", "value"]].merge(
+                df_total[["time", "value"]], on="time", suffixes=("_ren", "_total")
+            )
+            merged["Μερίδιο (%)"] = merged["value_ren"] / merged["value_total"] * 100
+            merged["Χώρα"] = label
+            renewable_frames.append(merged[["time", "Χώρα", "Μερίδιο (%)"]])
+
+    if not renewable_frames:
+        st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
+    else:
+        df_ren_compare = pd.concat(renewable_frames, ignore_index=True)
+
+        cmp_chart_bal = st.radio(
+            "Τύπος γραφήματος (σύγκριση)",
+            ["Γραμμή", "Ράβδοι"],
+            horizontal=True,
+            key="bal_cmp_chart",
+        )
+
+        if cmp_chart_bal == "Γραμμή":
+            fig_bal_cmp = px.line(
+                df_ren_compare, x="time", y="Μερίδιο (%)",
+                color="Χώρα", markers=True,
+                title="Σύγκριση μεριδίου ανανεώσιμων πηγών",
+            )
+        else:
+            fig_bal_cmp = px.bar(
+                df_ren_compare, x="time", y="Μερίδιο (%)",
+                color="Χώρα", barmode="group",
+                title="Σύγκριση μεριδίου ανανεώσιμων πηγών",
+            )
+
+        fig_bal_cmp.update_layout(
+            xaxis_title="Έτος", yaxis_title="Μερίδιο (%)", hovermode="x unified"
+        )
+        st.plotly_chart(fig_bal_cmp, use_container_width=True)
+
+        # Πίνακας σύνοψης
+        summary_bal = (
+            df_ren_compare.sort_values("time")
+            .groupby("Χώρα")
+            .agg(
+                Τελευταίο=("Μερίδιο (%)", "last"),
+                Μέσο=("Μερίδιο (%)", "mean"),
+                Μέγιστο=("Μερίδιο (%)", "max"),
+            )
+            .round(2)
+        )
+        st.dataframe(summary_bal, use_container_width=True)
