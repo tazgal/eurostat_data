@@ -84,7 +84,7 @@ else:
 
         col_left, col_right = st.columns(2)
         with col_left:
-            st.subheader("Εξέλιξη τιμής")
+            st.subheader(":orange[Εξέλιξη τιμής]")
             if chart_type == "Γραμμή":
                 st.line_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
             elif chart_type == "Ράβδοι":
@@ -93,10 +93,10 @@ else:
                 st.area_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
 
         with col_right:
-            st.subheader("Σύγκριση ανά περίοδο")
+            st.subheader(":orange[Σύγκριση ανά περίοδο]")
             st.bar_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
 
-st.subheader("Διαδραστικό γράφημα")
+st.subheader(":orange[Διαδραστικό γράφημα]")
 if not df_filtered.empty:
     chart_style = st.radio(
         "Τύπος γραφήματος",
