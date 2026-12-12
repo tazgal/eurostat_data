@@ -544,3 +544,74 @@ else:
             .round(2)
         )
         st.dataframe(summary_bal, use_container_width=True)
+
+# --- 4. Ροές Ενεργειακού Ισοζυγίου ---
+st.divider()
+st.markdown("#### 🔄 Ροές Ενεργειακού Ισοζυγίου")
+
+flow_options = {
+    "Πρωτογενής παραγωγή": "PPRD",
+    "Εισαγωγές": "IMP",
+    "Εξαγωγές": "EXP",
+    "Είσοδος μετασχηματισμού": "TI_E",
+    "Έξοδος μετασχηματισμού": "TO",
+    "Τελική κατανάλωση ενέργειας": "FC_E",
+}
+
+selected_flow_label = st.selectbox(
+    "Επιλέξτε ροή ενέργειας",
+    list(flow_options.keys()),
+    key="bal_flow_select",
+)
+selected_flow = flow_options[selected_flow_label]
+
+# Επιλογή ενεργειακού προϊόντος (SIEC)
+siec_options_bal = {
+    "Σύνολο (όλα τα προϊόντα)": "TOTAL",
+    "Πετρέλαιο & παράγωγα": "O4000XBIO",
+    "Φυσικό αέριο": "G3000",
+    "Στερεά ορυκτά καύσιμα": "C0000X0350-0370",
+    "Ανανεώσιμες πηγές": "RA000",
+}
+selected_siec_label = st.selectbox(
+    "Ενεργειακό προϊόν",
+    list(siec_options_bal.keys()),
+    key="bal_siec_select",
+)
+selected_siec = siec_options_bal[selected_siec_label]
+
+with st.spinner("Φόρτωση ροής ενέργειας…"):
+    df_flow = fetch_eurostat(
+        "nrg_bal_s",
+        unit="TJ",
+        geo=selected_geo_bal,
+        nrg_bal=selected_flow,
+        siec=selected_siec,
+        sinceTimePeriod="2015",
+        untilTimePeriod=str(selected_year_bal),
+    )
+
+if df_flow.empty:
+    st.warning(f"Δεν βρέθηκαν δεδομένα για {selected_flow_label} — {selected_siec_label}.")
+else:
+    df_flow_display = (
+        df_flow[["time", "value"]]
+        .rename(columns={"value": "Τιμή (TJ)"})
+        .sort_values("time")
+        .reset_index(drop=True)
+    )
+
+    fig_flow = px.line(
+        df_flow_display,
+        x="time",
+        y="Τιμή (TJ)",
+        markers=True,
+        title=f"{selected_flow_label} — {selected_siec_label} ({selected_label_bal})",
+    )
+    fig_flow.update_layout(
+        xaxis_title="Έτος",
+        yaxis_title="Τιμή (TJ)",
+        hovermode="x unified",
+    )
+    st.plotly_chart(fig_flow, use_container_width=True)
+    st.dataframe(df_flow_display, use_container_width=True)
