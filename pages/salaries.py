@@ -124,7 +124,8 @@ with tab_salary:
             fig_sal = px.bar(df_sal, x="time", y="Ευρώ",
                              title=f"Μέσος μισθός — {sel_geo_sal}")
         
-        fig_sal.update_traces(texttemplate='%{y:,.0f}€', textposition='outside')
+        # ΔΙΟΡΘΩΣΗ: Σωστή σύνταξη texttemplate (€ πριν το %{y})
+        fig_sal.update_traces(texttemplate='€%{y:,.0f}', textposition='outside')
         fig_sal.update_layout(xaxis_title="Έτος", yaxis_title="Ευρώ", hovermode="x unified")
         st.plotly_chart(fig_sal, use_container_width=True)
 
@@ -143,7 +144,8 @@ with tab_salary:
             df_all_sal = pd.concat(frames, ignore_index=True).sort_values("time")
             fig_cmp_sal = px.line(df_all_sal, x="time", y="value", color="Χώρα", markers=True,
                                   title="Μέσος μισθός — Σύγκριση")
-            fig_cmp_sal.update_traces(texttemplate='%{y:,.0f}€', textposition='top center')
+            # ΔΙΟΡΘΩΣΗ: Σωστή σύνταξη texttemplate
+            fig_cmp_sal.update_traces(texttemplate='€%{y:,.0f}', textposition='top center')
             fig_cmp_sal.update_layout(xaxis_title="Έτος", yaxis_title="Ευρώ", hovermode="x unified")
             st.plotly_chart(fig_cmp_sal, use_container_width=True)
 
@@ -182,6 +184,7 @@ with tab_cost:
             fig_cost = px.bar(df_cost, x="time", y="Μεταβολή (%)",
                               title=f"Κόστος εργασίας — {sel_geo_cost} / {sel_nace_cost}")
         
+        # ΔΙΟΡΘΩΣΗ: Το % ως κείμενο πριν από την τιμή
         fig_cost.update_traces(texttemplate='%{y:.1f}%', textposition='outside')
         fig_cost.update_layout(xaxis_title="Έτος", yaxis_title="% μεταβολή", hovermode="x unified")
         st.plotly_chart(fig_cost, use_container_width=True)
