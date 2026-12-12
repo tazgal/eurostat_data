@@ -68,8 +68,11 @@ with tab_emp:
                              title=f"Απασχόληση — {sel_geo_emp} / {sel_nace_emp}")
         
         # Εμφάνιση τιμών πάνω στις μπάρες/σημεία
-        fig_emp.update_traces(texttemplate='%{y:.0f}', textposition='outside')
-        fig_emp.update_layout(xaxis_title="Έτος", yaxis_title="Χιλιάδες άτομα", hovermode="x unified")
+        # Για το μεμονωμένο γράφημα μισθού:
+        fig_sal.update_traces(texttemplate='%{y:,.0f}', textposition='outside')
+        
+        # Για το γράφημα σύγκρισης μισθών:
+        fig_cmp_sal.update_traces(texttemplate='%{y:,.0f}', textposition='top center')
         st.plotly_chart(fig_emp, use_container_width=True)
 
     st.divider()
