@@ -68,9 +68,11 @@ with tab_overview:
 
         # 4. Ισοζύγιο τρεχουσών συναλλαγών (% ΑΕΠ)
         df_bop_ov = fetch_eurostat(
-            "bop_c6_a", geo=code_ov, bop_item="CA",
-            unit="PC_GDP", sinceTimePeriod="2020",
+            "bop_gdp6_q", geo=code_ov,
+            bop_item="CA", stk_flow="BAL", unit="PC_GDP",
+            sinceTimePeriod="2020-Q1",
         )
+       
         bop_val = latest_value(df_bop_ov)
 
         # 5. Πληθωρισμός (ΕνΔΤΚ, ετήσιος %)
