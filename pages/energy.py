@@ -52,8 +52,8 @@ else:
     previous = df_display.iloc[-2]["Τιμή EUR/kWh"] if len(df_display) > 1 else latest
     c1, c2, c3 = st.columns(3)
     c1.metric(":blue[Τελευταία τιμή]", f"{latest:.3f} €/kWh", f"{latest - previous:+.3f}",delta_color="inverse")
-    c2.metric("Μέσος όρος", f"{df_display['Τιμή EUR/kWh'].mean():.3f} €/kWh")
-    c3.metric("Μέγιστη", f"{df_display['Τιμή EUR/kWh'].max():.3f} €/kWh",delta_color="inverse")
+    c2.metric(":blue[Μέσος όρος]", f"{df_display['Τιμή EUR/kWh'].mean():.3f} €/kWh")
+    c3.metric(":blue[Μέγιστη]", f"{df_display['Τιμή EUR/kWh'].max():.3f} €/kWh",delta_color="inverse")
 
     st.divider()
 
