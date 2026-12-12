@@ -1,5 +1,6 @@
 import streamlit as st
 from utils import fetch_eurostat
+import plotly.express as px
 
 st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας (Οικιακοί Καταναλωτές)")
 st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
@@ -107,3 +108,21 @@ else:
 if st.button("🔄 Ανανέωση δεδομένων", key="refresh_energy"):
     fetch_eurostat.clear()
     st.rerun()
+
+
+
+if not df_filtered.empty:
+    # Δημιουργία διαδραστικού γραφήματος γραμμών με Plotly
+    fig = px.line(
+        df_filtered,
+        x="time",
+        y="Τιμή EUR/kWh",
+        title="Εξέλιξη Τιμής Ηλεκτρικής Ενέργειας",
+        markers=True
+    )
+    fig.update_layout(
+        xaxis_title="Περίοδος",
+        yaxis_title="Τιμή (EUR/kWh)",
+        hovermode="x unified"  # Εμφάνιση τιμών όλων των σημείων στην ίδια χρονική στιγμή κατά την αιώρηση
+    )
+    st.plotly_chart(fig, use_container_width=True)  # Εμφάνιση με πλήρες πλάτος
