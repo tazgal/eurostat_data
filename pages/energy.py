@@ -1,157 +1,247 @@
 import streamlit as st
-from utils import fetch_eurostat
 import plotly.express as px
+from utils import fetch_eurostat
 
-st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας (Οικιακοί Καταναλωτές)")
-st.caption("Δεδομένα από το Eurostat API — nrg_pc_204 (νοικοκυριά)")
+st.title("⚡ Τιμές Ηλεκτρικής Ενέργειας")
+st.caption("Δεδομένα από το Eurostat API")
 
-# --- 1. Επιλογή χώρας (χρειάζεται πρώτα για το fetch) ---
-geo_options = {
-    "Ελλάδα": "EL",
-    "Γερμανία": "DE",
-    "Γαλλία": "FR",
-    "Ιταλία": "IT",
-    "Ισπανία": "ES",
-    "Μέσος όρος ΕΕ": "EU27_2020",
-    "Ηνωμένο Βασίλειο": "UK",
-}
-selected_label = st.selectbox("Χώρα", list(geo_options.keys()))
-selected_geo = geo_options[selected_label]
+tab_home, tab_industry = st.tabs(["🏠 Οικιακοί καταναλωτές", "🏭 Βιομηχανικοί καταναλωτές"])
 
-nrg_cons_options = {
-    "1000 – 2499 kWh": "KWH1000-2499",
-    "2500 – 4999 kWh": "KWH2500-4999",
-    "5000 – 14999 kWh": "KWH5000-14999",
-    "15000+ kWh": "KWH15000+",
-}
-selected_cons_label = st.selectbox(
-    "Ζώνη κατανάλωσης",
-    list(nrg_cons_options.keys()),
-    index=1,  # Προεπιλογή: 2500-4999
-)
-selected_cons = nrg_cons_options[selected_cons_label]
+# ==================== TAB 1: ΟΙΚΙΑΚΟΙ ====================
+with tab_home:
+    st.subheader("Τιμές για Οικιακούς Καταναλωτές")
+    st.caption("Dataset: nrg_pc_204 — Electricity prices for household consumers")
 
-
-# --- 2. Ανάκτηση δεδομένων ---
-with st.spinner("Φόρτωση από Eurostat…"):
-    df = fetch_eurostat(
-        "nrg_pc_204",
-        unit="KWH",
-        geo=selected_geo,
-        currency="EUR",
-        sinceTimePeriod="2015-S1",
-        nrg_cons=selected_cons,
-        tax="I_TAX",
+    st.link_button(
+        "🔗 Άνοιγμα dataset στη Eurostat",
+        "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_204/default/table",
     )
 
-if df.empty:
-    st.warning(f"Δεν βρέθηκαν δεδομένα για {selected_label}.")
-else:
-    df_display = (
-        df[["time", "value"]]
-        .rename(columns={"value": "Τιμή EUR/kWh"})
-        .sort_values("time")
-        .reset_index(drop=True)
-    )
-    years = df_display["time"].str[:4].astype(int)
+    # Ξεχωριστές επιλογές χωρών για τους οικιακούς
+    geo_options_home = {
+        "Ελλάδα": "EL",
+        "Γερμανία": "DE",
+        "Γαλλία": "FR",
+        "Ιταλία": "IT",
+        "Ισπανία": "ES",
+        "Μέσος όρος ΕΕ": "EU27_2020",
+        "Ηνωμένο Βασίλειο": "UK",
+    }
 
-    # --- 3. Metrics ΠΑΝΩ, από τα πλήρη δεδομένα της χώρας ---
-    latest = df_display.iloc[-1]["Τιμή EUR/kWh"]
-    previous = df_display.iloc[-2]["Τιμή EUR/kWh"] if len(df_display) > 1 else latest
-    c1, c2, c3 = st.columns(3)
-    c1.metric(":blue[Τελευταία τιμή]", f"{latest:.3f} €/kWh", f"{latest - previous:+.3f}",delta_color="inverse")
-    c2.metric(":blue[Μέσος όρος]", f"{df_display['Τιμή EUR/kWh'].mean():.3f} €/kWh")
-    c3.metric(":blue[Μέγιστη]", f"{df_display['Τιμή EUR/kWh'].max():.3f} €/kWh",delta_color="inverse")
+    col_a, col_b = st.columns(2)
+    with col_a:
+        selected_label = st.selectbox("Χώρα", list(geo_options_home.keys()), key="home_geo")
+        selected_geo = geo_options_home[selected_label]
+    with col_b:
+        nrg_cons_options = {
+            "1000 – 2499 kWh": "KWH1000-2499",
+            "2500 – 4999 kWh": "KWH2500-4999",
+            "5000 – 14999 kWh": "KWH5000-14999",
+            "15000+ kWh": "KWH15000+",
+        }
+        selected_cons_label = st.selectbox(
+            "Ζώνη κατανάλωσης", list(nrg_cons_options.keys()), index=1, key="home_cons"
+        )
+        selected_cons = nrg_cons_options[selected_cons_label]
 
-    st.divider()
+    with st.spinner("Φόρτωση από Eurostat…"):
+        df = fetch_eurostat(
+            "nrg_pc_204",
+            unit="KWH",
+            geo=selected_geo,
+            currency="EUR",
+            sinceTimePeriod="2015-S1",
+            nrg_cons=selected_cons,
+            tax="I_TAX",
+        )
 
-    # --- 4. Φίλτρα εύρους και εξαμήνου (κάτω από τα metrics) ---
-    year_range = st.slider(
-        "Εύρος ετών",
-        min_value=int(years.min()),
-        max_value=int(years.max()),
-        value=(int(years.min()), int(years.max())),
-    )
-    semester = st.selectbox("Εξάμηνο", ["Και τα δύο", "S1", "S2"])
-
-    mask = years.between(year_range[0], year_range[1])
-    if semester != "Και τα δύο":
-        mask &= df_display["time"].str.endswith(semester)
-
-    df_filtered = df_display[mask].reset_index(drop=True)
-
-    if df_filtered.empty:
-        st.warning("Δεν υπάρχουν δεδομένα για τα επιλεγμένα φίλτρα.")
+    if df.empty:
+        st.warning(f"Δεν βρέθηκαν δεδομένα για {selected_label} στη ζώνη {selected_cons_label}.")
     else:
-        # --- 5. Γραφήματα και πίνακας ---
-        chart_type = st.radio(
-            "Τύπος γραφήματος",
-            ["Γραμμή", "Ράβδοι", "Περιοχή"],
-            horizontal=True,
+        df_display = (
+            df[["time", "value"]]
+            .rename(columns={"value": "Τιμή EUR/kWh"})
+            .sort_values("time")
+            .reset_index(drop=True)
         )
+        years = df_display["time"].str[:4].astype(int)
 
-        col_left, col_right = st.columns(2)
-        with col_left:
-            st.subheader(":blue[Εξέλιξη τιμής]")
-            if chart_type == "Γραμμή":
-                st.line_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
-            elif chart_type == "Ράβδοι":
-                st.bar_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
+        latest = df_display.iloc[-1]["Τιμή EUR/kWh"]
+        previous = df_display.iloc[-2]["Τιμή EUR/kWh"] if len(df_display) > 1 else latest
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Τελευταία τιμή", f"{latest:.3f} €/kWh", f"{latest - previous:+.3f}", delta_color="inverse")
+        c2.metric("Μέσος όρος", f"{df_display['Τιμή EUR/kWh'].mean():.3f} €/kWh")
+        c3.metric("Μέγιστη", f"{df_display['Τιμή EUR/kWh'].max():.3f} €/kWh")
+
+        st.divider()
+
+        year_range = st.slider(
+            "Εύρος ετών",
+            min_value=int(years.min()),
+            max_value=int(years.max()),
+            value=(int(years.min()), int(years.max())),
+            key="home_years",
+        )
+        semester = st.selectbox("Εξάμηνο", ["Και τα δύο", "S1", "S2"], key="home_sem")
+
+        mask = years.between(year_range[0], year_range[1])
+        if semester != "Και τα δύο":
+            mask &= df_display["time"].str.endswith(semester)
+        df_filtered = df_display[mask].reset_index(drop=True)
+
+        if df_filtered.empty:
+            st.warning("Δεν υπάρχουν δεδομένα για τα επιλεγμένα φίλτρα.")
+        else:
+            chart_style = st.radio(
+                "Τύπος γραφήματος",
+                ["Γραμμή", "Ράβδοι", "Περιοχή"],
+                horizontal=True,
+                key="home_chart_style",
+            )
+
+            if chart_style == "Γραμμή":
+                fig = px.line(df_filtered, x="time", y="Τιμή EUR/kWh",
+                              title=f"Οικιακές τιμές — {selected_label}", markers=True)
+            elif chart_style == "Ράβδοι":
+                fig = px.bar(df_filtered, x="time", y="Τιμή EUR/kWh",
+                             title=f"Οικιακές τιμές — {selected_label}")
             else:
-                st.area_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
+                fig = px.area(df_filtered, x="time", y="Τιμή EUR/kWh",
+                              title=f"Οικιακές τιμές — {selected_label}")
 
-        with col_right:
-            st.subheader(":blue[Σύγκριση ανά περίοδο]")
-            st.bar_chart(df_filtered, x="time", y="Τιμή EUR/kWh")
+            fig.update_layout(xaxis_title="Περίοδος", yaxis_title="Τιμή (EUR/kWh)", hovermode="x unified")
+            st.plotly_chart(fig, use_container_width=True)
 
-st.subheader(":blue[Διαδραστικό γράφημα]")
-if not df_filtered.empty:
-    chart_style = st.radio(
-        "Τύπος γραφήματος",
-        ["Γραμμή", "Ράβδοι", "Περιοχή"],
-        horizontal=True,
-        key="energy_chart_style",  # μοναδικό key για να μην έχουμε DuplicateElementId
+            with st.expander("Πίνακας δεδομένων", expanded=False):
+                st.dataframe(df_filtered, use_container_width=True)
+                st.download_button(
+                    "⬇️ Λήψη CSV",
+                    df_filtered.to_csv(index=False).encode("utf-8"),
+                    file_name=f"energy_home_{selected_geo}.csv",
+                    mime="text/csv",
+                )
+
+    if st.button("🔄 Ανανέωση δεδομένων", key="refresh_energy_home"):
+        fetch_eurostat.clear()
+        st.rerun()
+
+# ==================== TAB 2: ΒΙΟΜΗΧΑΝΙΚΟΙ ====================
+with tab_industry:
+    st.subheader("Τιμές για Βιομηχανικούς Καταναλωτές")
+    st.caption("Dataset: nrg_pc_205 — Electricity prices for non-household consumers")
+
+    st.link_button(
+        "🔗 Άνοιγμα dataset στη Eurostat",
+        "https://ec.europa.eu/eurostat/databrowser/view/nrg_pc_205/default/table",
     )
 
-    if chart_style == "Γραμμή":
-        fig = px.line(
-            df_filtered,
-            x="time",
-            y="Τιμή EUR/kWh",
-            title="Εξέλιξη Τιμής Ηλεκτρικής Ενέργειας",
-            markers=True,
+    # Ξεχωριστές επιλογές χωρών για τους βιομηχανικούς
+    geo_options_ind = {
+        "Ελλάδα": "EL",
+        "Γερμανία": "DE",
+        "Γαλλία": "FR",
+        "Ιταλία": "IT",
+        "Ισπανία": "ES",
+        "Μέσος όρος ΕΕ": "EU27_2020",
+        # π.χ. χωρίς "Ηνωμένο Βασίλειο": "UK"
+    }
+
+    col_a2, col_b2 = st.columns(2)
+    with col_a2:
+        selected_label_ind = st.selectbox("Χώρα", list(geo_options_ind.keys()), key="ind_geo")
+        selected_geo_ind = geo_options_ind[selected_label_ind]
+    with col_b2:
+        nrg_cons_options_ind = {
+            "< 20 MWh": "MWH0-19",
+            "20 – 499 MWh": "MWH20-499",
+            "500 – 1999 MWh": "MWH500-1999",
+            "2000 – 19999 MWh": "MWH2000-19999",
+            "20000 – 69999 MWh": "MWH20000-69999",
+            "70000 – 149999 MWh": "MWH70000-149999",
+            "≥ 150000 MWh": "MWH150000+",
+        }
+        selected_cons_label_ind = st.selectbox(
+            "Ζώνη κατανάλωσης", list(nrg_cons_options_ind.keys()), index=2, key="ind_cons"
         )
-    elif chart_style == "Ράβδοι":
-        fig = px.bar(
-            df_filtered,
-            x="time",
-            y="Τιμή EUR/kWh",
-            title="Τιμές Ηλεκτρικής Ενέργειας",
-        )
-    else:  # Περιοχή
-        fig = px.area(
-            df_filtered,
-            x="time",
-            y="Τιμή EUR/kWh",
-            title="Εξέλιξη Τιμής Ηλεκτρικής Ενέργειας",
+        selected_cons_ind = nrg_cons_options_ind[selected_cons_label_ind]
+
+    with st.spinner("Φόρτωση από Eurostat…"):
+        df_ind = fetch_eurostat(
+            "nrg_pc_205",
+            unit="KWH",
+            geo=selected_geo_ind,
+            currency="EUR",
+            sinceTimePeriod="2015-S1",
+            nrg_cons=selected_cons_ind,
+            tax="I_TAX",
         )
 
-    fig.update_layout(
-        xaxis_title="Περίοδος",
-        yaxis_title="Τιμή (EUR/kWh)",
-        hovermode="x unified",
-    )
-    st.plotly_chart(fig, use_container_width=True)
-
-    with st.expander("Πίνακας δεδομένων", expanded=False):
-        st.dataframe(df_filtered, use_container_width=True)
-        st.download_button(
-            "⬇️ Λήψη CSV",
-            df_filtered.to_csv(index=False).encode("utf-8"),
-            file_name=f"energy_prices_{selected_geo}.csv",
-            mime="text/csv",
+    if df_ind.empty:
+        st.warning(f"Δεν βρέθηκαν δεδομένα για {selected_label_ind} στη ζώνη {selected_cons_label_ind}.")
+    else:
+        df_display_ind = (
+            df_ind[["time", "value"]]
+            .rename(columns={"value": "Τιμή EUR/kWh"})
+            .sort_values("time")
+            .reset_index(drop=True)
         )
+        years_ind = df_display_ind["time"].str[:4].astype(int)
 
-if st.button("🔄 Ανανέωση δεδομένων", key="refresh_energy"):
-    fetch_eurostat.clear()
-    st.rerun()
+        latest_ind = df_display_ind.iloc[-1]["Τιμή EUR/kWh"]
+        prev_ind = df_display_ind.iloc[-2]["Τιμή EUR/kWh"] if len(df_display_ind) > 1 else latest_ind
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Τελευταία τιμή", f"{latest_ind:.3f} €/kWh", f"{latest_ind - prev_ind:+.3f}", delta_color="inverse")
+        c2.metric("Μέσος όρος", f"{df_display_ind['Τιμή EUR/kWh'].mean():.3f} €/kWh")
+        c3.metric("Μέγιστη", f"{df_display_ind['Τιμή EUR/kWh'].max():.3f} €/kWh")
+
+        st.divider()
+
+        year_range_ind = st.slider(
+            "Εύρος ετών",
+            min_value=int(years_ind.min()),
+            max_value=int(years_ind.max()),
+            value=(int(years_ind.min()), int(years_ind.max())),
+            key="ind_years",
+        )
+        semester_ind = st.selectbox("Εξάμηνο", ["Και τα δύο", "S1", "S2"], key="ind_sem")
+
+        mask_ind = years_ind.between(year_range_ind[0], year_range_ind[1])
+        if semester_ind != "Και τα δύο":
+            mask_ind &= df_display_ind["time"].str.endswith(semester_ind)
+        df_filtered_ind = df_display_ind[mask_ind].reset_index(drop=True)
+
+        if df_filtered_ind.empty:
+            st.warning("Δεν υπάρχουν δεδομένα για τα επιλεγμένα φίλτρα.")
+        else:
+            chart_style_ind = st.radio(
+                "Τύπος γραφήματος",
+                ["Γραμμή", "Ράβδοι", "Περιοχή"],
+                horizontal=True,
+                key="ind_chart_style",
+            )
+
+            if chart_style_ind == "Γραμμή":
+                fig_ind = px.line(df_filtered_ind, x="time", y="Τιμή EUR/kWh",
+                                  title=f"Βιομηχανικές τιμές — {selected_label_ind}", markers=True)
+            elif chart_style_ind == "Ράβδοι":
+                fig_ind = px.bar(df_filtered_ind, x="time", y="Τιμή EUR/kWh",
+                                 title=f"Βιομηχανικές τιμές — {selected_label_ind}")
+            else:
+                fig_ind = px.area(df_filtered_ind, x="time", y="Τιμή EUR/kWh",
+                                  title=f"Βιομηχανικές τιμές — {selected_label_ind}")
+
+            fig_ind.update_layout(xaxis_title="Περίοδος", yaxis_title="Τιμή (EUR/kWh)", hovermode="x unified")
+            st.plotly_chart(fig_ind, use_container_width=True)
+
+            with st.expander("Πίνακας δεδομένων", expanded=False):
+                st.dataframe(df_filtered_ind, use_container_width=True)
+                st.download_button(
+                    "⬇️ Λήψη CSV",
+                    df_filtered_ind.to_csv(index=False).encode("utf-8"),
+                    file_name=f"energy_industry_{selected_geo_ind}.csv",
+                    mime="text/csv",
+                )
+
+    if st.button("🔄 Ανανέωση δεδομένων", key="refresh_energy_ind"):
+        fetch_eurostat.clear()
+        st.rerun()
