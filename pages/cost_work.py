@@ -17,9 +17,10 @@ df3 = eurostat.get_data_df(
     filter_pars={
         "unit": "EUR",
         "geo": ["EL", "DE"],
-        "startPeriod": 2010,  # Από το 2010 και μετά (δέχεται string "2010" ή int 2010)
+        "startPeriod": 2015,  # Από το 2010 και μετά (δέχεται string "2010" ή int 2010)
         # "endPeriod": 2024,  # Προαιρετικά: έως ποιο έτος
     },
 )
 
 st.write(df3)
+st.line(df3) 
