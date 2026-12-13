@@ -70,7 +70,7 @@ with tab_overview:
 
         df_debt_ov = fetch_eurostat(
             "gov_10dd_edpt1", geo=code_ov, unit="PC_GDP",
-            na_item="GD", sinceTimePeriod="2020",
+            na_item="GD", sector="S13", sinceTimePeriod="2020",
         )
         debt_val = latest_value(df_debt_ov)
 
