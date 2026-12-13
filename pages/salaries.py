@@ -93,7 +93,7 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
     """Μία πλήρης καρτέλα: μεμονωμένο γράφημα + σύγκριση χωρών."""
     st.link_button(
         f"🔗 Dataset: {dataset}",
-        f"https://europa.eu{dataset}/default/table",
+        f"https://ec.europa.eu/eurostat/databrowser/view/{dataset}/default/table",
     )
 
     cols = st.columns(3 if nace_map else 2)
@@ -192,76 +192,84 @@ with tab_real:
     )
 
     with st.spinner("Φόρτωση δεδομένων μισθών & πληθωρισμού…"):
-        # 1. Ονομαστικός μισθός (σε EUR)
-        df_nom = load("nama_10_fte", geo=code_geo_real, unit="EUR", sinceTimePeriod=SINCE)
-        # 2. ΕνΔΤΚ (ετήσιος δείκτης, 2025=100) — prc_hicp_ainr είναι το νέο dataset
+        # 1. Ονομαστικός μισθός (σε EUR) — χωρίς sinceTimePeriod για σιγουριά
+        df_nom = load("nama_10_fte", geo=code_geo_real, unit="EUR")
+        # 2. ΕνΔΤΚ (ετήσιος ρυθμός μεταβολής) — RCH_A_AVG είναι ο ρυθμός πληθωρισμού
         df_hicp = load(
             "prc_hicp_ainr", geo=code_geo_real,
-            coicop18="TOTAL", unit="I25",
-            sinceTimePeriod=SINCE,
+            coicop18="TOTAL", unit="RCH_A_AVG",
         )
 
     if df_nom is None or df_nom.empty or df_hicp is None or df_hicp.empty:
-        st.warning("Δεν βρέθηκαν δεδομένα για μισθούς ή πληθωρισμό.")
+        st.warning("Δεν βρέθηκαν δεδομένα για μισθούς ή πληθωρισμό. Ελέγξτε τα datasets ή τις παραμέτρους.")
+        st.stop()
+
+    # Καθαρισμός & συγχώνευση
+    nom = df_nom[["time", "value"]].rename(columns={"value": "Ονομαστικός Μισθός"}).copy()
+    hicp = df_hicp[["time", "value"]].rename(columns={"value": "Πληθωρισμός (%)"}).copy()
+    
+    # Μετατροπή του ποσοστού πληθωρισμού σε «δείκτη» για αναγωγή
+    # Αν ο πληθωρισμός είναι π.χ. 2.5%, ο δείκτης γίνεται 102.5 (αν το έτος βάσης είναι 100)
+    # Απλούστερη προσέγγιση: Υπολογισμός σωρευτικού δείκτη τιμών από τα ποσοστά
+    hicp = hicp.sort_values("time")
+    hicp["Δείκτης Τιμών"] = (1 + hicp["Πληθωρισμός (%)"] / 100).cumprod() * 100
+    
+    df_real = nom.merge(hicp[["time", "Δείκτης Τιμών"]], on="time", how="inner").sort_values("time")
+
+    if df_real.empty:
+        st.warning("Δεν υπάρχουν κοινά έτη με δεδομένα και για τους δύο δείκτες.")
     else:
-        nom = df_nom[["time", "value"]].rename(columns={"value": "Ονομαστικός Μισθός"}).copy()
-        hicp = df_hicp[["time", "value"]].rename(columns={"value": "Δείκτης Τιμών"}).copy()
-        df_real = nom.merge(hicp, on="time", how="inner").sort_values("time")
+        # Υπολογισμός πραγματικού μισθού: (Ονομαστικός / Δείκτης Τιμών) * 100
+        df_real["Πραγματικός Μισθός"] = (df_real["Ονομαστικός Μισθός"] / df_real["Δείκτης Τιμών"]) * 100
 
-        if df_real.empty:
-            st.warning("Δεν υπάρχουν κοινά έτη με δεδομένα και για τους δύο δείκτες.")
-        else:
-            # Υπολογισμός πραγματικού μισθού: (Ονομαστικός / Δείκτης) * 100
-            df_real["Πραγματικός Μισθός"] = (df_real["Ονομαστικός Μισθός"] / df_real["Δείκτης Τιμών"]) * 100
+        # --- Γράφημα με δύο γραμμές: Ονομαστικός vs Πραγματικός ---
+        fig_real = px.line(
+            df_real, x="time", y=["Ονομαστικός Μισθός", "Πραγματικός Μισθός"],
+            markers=True, title=f"Ονομαστικός vs Πραγματικός Μισθός — {sel_geo_real}",
+            labels={"value": "Ευρώ", "variable": "Τύπος"},
+        )
+        fig_real.update_layout(xaxis_title="Έτος", yaxis_title="Ευρώ", hovermode="x unified")
+        st.plotly_chart(fig_real, use_container_width=True)
 
-            # --- Γράφημα με δύο γραμμές: Ονομαστικός vs Πραγματικός ---
-            fig_real = px.line(
-                df_real, x="time", y=["Ονομαστικός Μισθός", "Πραγματικός Μισθός"],
-                markers=True, title=f"Ονομαστικός vs Πραγματικός Μισθός — {sel_geo_real}",
-                labels={"value": "Ευρώ", "variable": "Τύπος"},
+        # --- Γράφημα δείκτη (βάση = 100 στο επιλεγμένο έτος) ---
+        base_row = df_real[df_real["time"] == str(base_year_real)]
+        if not base_row.empty:
+            base_nom = base_row["Ονομαστικός Μισθός"].iloc[0]
+            base_real = base_row["Πραγματικός Μισθός"].iloc[0]
+
+            df_idx = df_real.copy()
+            df_idx["Δείκτης Ονομαστικού"] = (df_idx["Ονομαστικός Μισθός"] / base_nom) * 100
+            df_idx["Δείκτης Πραγματικού"] = (df_idx["Πραγματικός Μισθός"] / base_real) * 100
+
+            fig_idx = px.line(
+                df_idx, x="time", y=["Δείκτης Ονομαστικού", "Δείκτης Πραγματικού"],
+                markers=True,
+                title=f"Εξέλιξη Μισθών (Δείκτης, {base_year_real} = 100) — {sel_geo_real}",
+                labels={"value": "Δείκτης", "variable": "Τύπος"},
             )
-            fig_real.update_layout(xaxis_title="Έτος", yaxis_title="Ευρώ", hovermode="x unified")
-            st.plotly_chart(fig_real, use_container_width=True)
+            fig_idx.add_hline(y=100, line_dash="dash", line_color="gray", opacity=0.5)
+            fig_idx.update_layout(xaxis_title="Έτος", yaxis_title=f"Δείκτης ({base_year_real} = 100)", hovermode="x unified")
+            st.plotly_chart(fig_idx, use_container_width=True)
+        else:
+            st.info(f"Το έτος βάσης {base_year_real} δεν υπάρχει στα διαθέσιμα δεδομένα.")
 
-            # --- Γράφημα δείκτη (βάση = 100 στο επιλεγμένο έτος) ---
-            base_row = df_real[df_real["time"] == str(base_year_real)]
-            if not base_row.empty:
-                base_nom = base_row["Ονομαστικός Μισθός"].iloc[0]
-                base_real = base_row["Πραγματικός Μισθός"].iloc[0]
-
-                df_idx = df_real.copy()
-                df_idx["Δείκτης Ονομαστικού"] = (df_idx["Ονομαστικός Μισθός"] / base_nom) * 100
-                df_idx["Δείκτης Πραγματικού"] = (df_idx["Πραγματικός Μισθός"] / base_real) * 100
-
-                fig_idx = px.line(
-                    df_idx, x="time", y=["Δείκτης Ονομαστικού", "Δείκτης Πραγματικού"],
-                    markers=True,
-                    title=f"Εξέλιξη Μισθών (Δείκτης, {base_year_real} = 100) — {sel_geo_real}",
-                    labels={"value": "Δείκτης", "variable": "Τύπος"},
-                )
-                fig_idx.add_hline(y=100, line_dash="dash", line_color="gray", opacity=0.5)
-                fig_idx.update_layout(xaxis_title="Έτος", yaxis_title=f"Δείκτης ({base_year_real} = 100)", hovermode="x unified")
-                st.plotly_chart(fig_idx, use_container_width=True)
-            else:
-                st.info(f"Το έτος βάσης {base_year_real} δεν υπάρχει στα διαθέσιμα δεδομένα.")
-
-            # --- Expander με πίνακα και CSV ---
-            with st.expander("Πίνακας δεδομένων & λήψη CSV", expanded=False):
-                st.dataframe(df_real, use_container_width=True)
-                st.download_button(
-                    "⬇️ Λήψη CSV (πραγματικοί μισθοί)",
-                    df_real.to_csv(index=False).encode("utf-8"),
-                    file_name=f"real_wages_{code_geo_real}.csv",
-                    mime="text/csv",
-                    key="dl_real_wages",
-                )
+        # --- Expander με πίνακα και CSV ---
+        with st.expander("Πίνακας δεδομένων & λήψη CSV", expanded=False):
+            st.dataframe(df_real, use_container_width=True)
+            st.download_button(
+                "⬇️ Λήψη CSV (πραγματικοί μισθοί)",
+                df_real.to_csv(index=False).encode("utf-8"),
+                file_name=f"real_wages_{code_geo_real}.csv",
+                mime="text/csv",
+                key="dl_real_wages",
+            )
 
 with tab_cost:
     st.subheader("Δείκτης Κόστους Εργασίας ανά Κλάδο")
     st.caption("Ετήσιος δείκτης κόστους εργασίας (2020 = 100).")
     render_tab(
         "cost", "lc_lci_r2_a",
-        fixed=dict(unit="I20", lcstruct="D1_D4_MD5"),  # ΑΦΑΙΡΕΘΗΚΕ το s_adj="CA"
+        fixed=dict(unit="I20", lcstruct="D1_D4_MD5"),
         y_label="Δείκτης (2020 = 100)", fmt="%{y:.1f}",
         nace_map=NACE_COST, allow_index=True,
     )
