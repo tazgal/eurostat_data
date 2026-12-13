@@ -27,6 +27,20 @@ def fetch_multi(dataset, geo_list, **kwargs):
             frames.append(df)
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame()
 
+# Βοηθητική συνάρτηση για εμφάνιση πίνακα και λήψη CSV
+def show_data_expander(df, filename, label="Πίνακας δεδομένων"):
+    if df is not None and not df.empty:
+        with st.expander(label, expanded=False):
+            st.dataframe(df, use_container_width=True)
+            csv = df.to_csv(index=False).encode("utf-8")
+            st.download_button(
+                "⬇️ Λήψη CSV",
+                csv,
+                file_name=filename,
+                mime="text/csv",
+                key=f"dl_{filename}",
+            )
+
 # ==================== TABS ====================
 tab_overview, tab_gdp, tab_gov, tab_bop, tab_hicp, tab_irt = st.tabs([
     "📋 Επισκόπηση", "📈 Ανάπτυξη (ΑΕΠ)", "🏛️ Δημοσιονομικά",
@@ -42,28 +56,24 @@ with tab_overview:
     code_ov = GEO_OPTIONS[sel_overview]
 
     with st.spinner("Φόρτωση δεικτών…"):
-        # 1. Ρυθμός ανάπτυξης ΑΕΠ
         df_gdp_ov = fetch_eurostat(
             "namq_10_gdp", geo=code_ov, na_item="B1GQ",
             unit="CLV_PCH_SM", s_adj="SCA", sinceTimePeriod="2020-Q1",
         )
         gdp_val = latest_value(df_gdp_ov)
 
-        # 2. Έλλειμμα/Πλεόνασμα (% ΑΕΠ)
         df_def_ov = fetch_eurostat(
             "gov_10dd_edpt1", geo=code_ov, unit="PC_GDP",
             na_item="B9", sinceTimePeriod="2020",
         )
         def_val = latest_value(df_def_ov)
 
-        # 3. Χρέος (% ΑΕΠ)
         df_debt_ov = fetch_eurostat(
             "gov_10dd_edpt1", geo=code_ov, unit="PC_GDP",
             na_item="GD", sinceTimePeriod="2020",
         )
         debt_val = latest_value(df_debt_ov)
 
-        # 4. Ισοζύγιο τρεχουσών συναλλαγών (% ΑΕΠ)
         df_bop_ov = fetch_eurostat(
             "bop_gdp6_q", geo=code_ov,
             bop_item="CA", stk_flow="BAL", unit="PC_GDP",
@@ -72,7 +82,6 @@ with tab_overview:
         )
         bop_val = latest_value(df_bop_ov)
 
-        # 5. Πληθωρισμός — ΔΙΟΡΘΩΣΗ: prc_hicp_minr + unit="RCH_A"
         df_hicp_ov = fetch_eurostat(
             "prc_hicp_minr", geo=code_ov,
             coicop18="TOTAL", unit="RCH_A",
@@ -80,7 +89,6 @@ with tab_overview:
         )
         hicp_val = latest_value(df_hicp_ov)
 
-        # 6. Μακροπρόθεσμο επιτόκιο — ΔΙΟΡΘΩΣΗ: irt_lt_mcby_m
         df_irt_ov = fetch_eurostat(
             "irt_lt_mcby_m", geo=code_ov,
             sinceTimePeriod="2023-01",
@@ -134,6 +142,7 @@ with tab_gdp:
                           title=f"ΑΕΠ — {sel_gdp} ({gdp_unit})", markers=True)
         fig_gdp.update_layout(xaxis_title="Τρίμηνο", yaxis_title="%", hovermode="x unified")
         st.plotly_chart(fig_gdp, use_container_width=True)
+        show_data_expander(df_gdp_f, f"gdp_{code_gdp}.csv")
 
     st.divider()
     st.markdown("### 🔍 Σύγκριση χωρών")
@@ -147,6 +156,7 @@ with tab_gdp:
                                   title=f"ΑΕΠ — Σύγκριση ({gdp_unit})")
             fig_cmp_gdp.update_layout(xaxis_title="Τρίμηνο", yaxis_title="%", hovermode="x unified")
             st.plotly_chart(fig_cmp_gdp, use_container_width=True)
+            show_data_expander(df_all_gdp, "gdp_comparison.csv")
 
 # ==================== TAB 2: ΔΗΜΟΣΙΟΝΟΜΙΚΑ ====================
 with tab_gov:
@@ -164,12 +174,10 @@ with tab_gov:
         df_debt = fetch_eurostat("gov_10dd_edpt1", geo=code_gov, unit="PC_GDP",
                                  na_item="GD", sinceTimePeriod="2010")
 
-    # --- Μεμονωμένη χώρα: δύο γραφήματα δίπλα-δίπλα ---
     col1, col2 = st.columns(2)
     
     with col1:
         if not df_def.empty:
-            # Καθαρισμός διπλοεγγραφών (κρατάμε την τελευταία τιμή ανά έτος)
             d_def = (
                 df_def[["time", "value"]]
                 .rename(columns={"value": "Έλλειμμα/Πλεόνασμα (% ΑΕΠ)"})
@@ -177,7 +185,6 @@ with tab_gov:
                 .groupby("time", as_index=False)
                 .last()
             )
-            # Χρωματισμός ανάλογα με το πρόσημο (πράσινο για πλεόνασμα, κόκκινο για έλλειμμα)
             d_def["Κατάσταση"] = d_def["Έλλειμμα/Πλεόνασμα (% ΑΕΠ)"].apply(
                 lambda x: "Πλεόνασμα" if x >= 0 else "Έλλειμμα"
             )
@@ -189,12 +196,12 @@ with tab_gov:
             )
             fig_def.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ", showlegend=False)
             st.plotly_chart(fig_def, use_container_width=True)
+            show_data_expander(d_def, f"deficit_{code_gov}.csv")
         else:
             st.warning("Δεν βρέθηκαν δεδομένα ελλείμματος.")
 
     with col2:
         if not df_debt.empty:
-            # Καθαρισμός διπλοεγγραφών
             d_debt = (
                 df_debt[["time", "value"]]
                 .rename(columns={"value": "Χρέος (% ΑΕΠ)"})
@@ -209,10 +216,10 @@ with tab_gov:
             )
             fig_debt.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ", showlegend=False)
             st.plotly_chart(fig_debt, use_container_width=True)
+            show_data_expander(d_debt, f"debt_{code_gov}.csv")
         else:
             st.warning("Δεν βρέθηκαν δεδομένα χρέους.")
 
-    # --- Σύγκριση χωρών ---
     st.divider()
     st.markdown("### 🔍 Σύγκριση χωρών")
 
@@ -228,8 +235,6 @@ with tab_gov:
                                  unit="PC_GDP", na_item=gov_na_cmp, sinceTimePeriod="2010")
         
         if not df_all_gov.empty:
-            # ΔΙΟΡΘΩΣΗ: Ομαδοποίηση για να κρατήσουμε μόνο την τελευταία τιμή ανά (time, Χώρα)
-            # Αυτό εξαλείφει τις πολλαπλές γραμμές που οφείλονται σε αναθεωρήσεις δεδομένων
             df_all_gov_clean = (
                 df_all_gov
                 .sort_values("time")
@@ -243,6 +248,7 @@ with tab_gov:
             )
             fig_cmp_gov.update_layout(xaxis_title="Έτος", yaxis_title="% ΑΕΠ", hovermode="x unified")
             st.plotly_chart(fig_cmp_gov, use_container_width=True)
+            show_data_expander(df_all_gov_clean, "gov_comparison.csv")
         else:
             st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
 
@@ -271,6 +277,7 @@ with tab_bop:
         fig_bop = px.bar(df_bop, x="time", y="% ΑΕΠ", title=f"Ισοζύγιο τρεχ. συναλ. — {sel_bop}")
         fig_bop.update_layout(xaxis_title="Τρίμηνο", yaxis_title="% ΑΕΠ")
         st.plotly_chart(fig_bop, use_container_width=True)
+        show_data_expander(df_bop, f"bop_{code_bop}.csv")
 
     st.divider()
     st.markdown("### 🔍 Σύγκριση χωρών")
@@ -288,6 +295,7 @@ with tab_bop:
                                   title="Ισοζύγιο τρεχ. συναλ. — Σύγκριση (% ΑΕΠ)")
             fig_cmp_bop.update_layout(xaxis_title="Τρίμηνο", yaxis_title="% ΑΕΠ", hovermode="x unified")
             st.plotly_chart(fig_cmp_bop, use_container_width=True)
+            show_data_expander(df_all_bop, "bop_comparison.csv")
 
 # ==================== TAB 4: ΤΙΜΕΣ ====================
 with tab_hicp:
@@ -300,7 +308,6 @@ with tab_hicp:
     code_hicp = GEO_OPTIONS[sel_hicp]
 
     with st.spinner("Φόρτωση…"):
-        # ΔΙΟΡΘΩΣΗ: prc_hicp_minr, coicop18="TOTAL", unit="RCH_A"
         df_hicp = fetch_eurostat(
             "prc_hicp_minr", geo=code_hicp,
             coicop18="TOTAL", unit="RCH_A",
@@ -315,6 +322,7 @@ with tab_hicp:
                            title=f"Πληθωρισμός (ΕνΔΤΚ) — {sel_hicp}", markers=True)
         fig_hicp.update_layout(xaxis_title="Μήνας", yaxis_title="%", hovermode="x unified")
         st.plotly_chart(fig_hicp, use_container_width=True)
+        show_data_expander(df_hicp, f"hicp_{code_hicp}.csv")
 
     st.divider()
     st.markdown("### 🔍 Σύγκριση χωρών")
@@ -331,6 +339,7 @@ with tab_hicp:
                                    title="Πληθωρισμός — Σύγκριση")
             fig_cmp_hicp.update_layout(xaxis_title="Μήνας", yaxis_title="%", hovermode="x unified")
             st.plotly_chart(fig_cmp_hicp, use_container_width=True)
+            show_data_expander(df_all_hicp, "hicp_comparison.csv")
 
 # ==================== TAB 5: ΕΠΙΤΟΚΙΑ ====================
 with tab_irt:
@@ -343,7 +352,6 @@ with tab_irt:
     code_irt = GEO_OPTIONS[sel_irt]
 
     with st.spinner("Φόρτωση…"):
-        # ΔΙΟΡΘΩΣΗ: irt_lt_mcby_m (με κατάληξη _m)
         df_irt = fetch_eurostat("irt_lt_mcby_m", geo=code_irt, sinceTimePeriod="2015-01")
 
     if df_irt.empty:
@@ -354,6 +362,7 @@ with tab_irt:
                           title=f"10ετές κρατικό ομόλογο — {sel_irt}", markers=True)
         fig_irt.update_layout(xaxis_title="Μήνας", yaxis_title="%", hovermode="x unified")
         st.plotly_chart(fig_irt, use_container_width=True)
+        show_data_expander(df_irt, f"irt_{code_irt}.csv")
 
     st.divider()
     st.markdown("### 🔍 Σύγκριση χωρών")
@@ -367,3 +376,4 @@ with tab_irt:
                                   title="Μακροπρόθεσμα επιτόκια — Σύγκριση")
             fig_cmp_irt.update_layout(xaxis_title="Μήνας", yaxis_title="%", hovermode="x unified")
             st.plotly_chart(fig_cmp_irt, use_container_width=True)
+            show_data_expander(df_all_irt, "irt_comparison.csv")
