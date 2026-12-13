@@ -4,7 +4,7 @@ import plotly.express as px
 from utils import fetch_eurostat
 
 st.title("👷 Απασχόληση & Μισθοί στην Ελλάδα")
-st.caption("Δεδομένα από τη Eurostat: απασχόληση ανά κλάδο, μέσος μισθός, κόστος εργασίας")
+st.caption("Δεδομένα από τη Eurostat: απασχόληση ανά κλάδο, μέσος μισθός, κόστος εργασίας, πραγματικοί μισθοί")
 
 SINCE = "2010"
 
@@ -152,9 +152,10 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
 
 
 # ==================== ΚΑΡΤΕΛΕΣ (TABS) ====================
-tab_salary, tab_cost, tab_emp = st.tabs(
+tab_salary, tab_real, tab_cost, tab_emp = st.tabs(
     (
         "💰 Μέσος μισθός (nama_10_fte)",
+        "💶 Πραγματικοί Μισθοί",
         "📈 Κόστος εργασίας (lc_lci_r2_a)",
         "📊 Απασχόληση ανά κλάδο (lfsa_eisn2)",
     )
@@ -172,12 +173,95 @@ with tab_salary:
         allow_index=True,
     )
 
+with tab_real:
+    st.subheader("Πραγματικοί Μισθοί (Προσαρμοσμένοι στον Πληθωρισμό)")
+    st.caption(
+        "Ο πραγματικός μισθός δείχνει την αγοραστική δύναμη του μισθού. "
+        "Υπολογίζεται διαιρώντας τον ονομαστικό μισθό με τον δείκτη τιμών καταναλωτή (ΕνΔΤΚ). "
+        "Αν ο πραγματικός μισθός αυξάνεται, ο εργαζόμενος μπορεί να αγοράσει περισσότερα αγαθά/υπηρεσίες."
+    )
+
+    sel_geo_real = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="real_geo")
+    code_geo_real = GEO_OPTIONS[sel_geo_real]
+
+    base_year_real = st.selectbox(
+        "Έτος βάσης (για δείκτη = 100)",
+        list(range(2015, 2025)),
+        index=5,
+        key="real_base",
+    )
+
+    with st.spinner("Φόρτωση δεδομένων μισθών & πληθωρισμού…"):
+        # 1. Ονομαστικός μισθός (σε EUR)
+        df_nom = load("nama_10_fte", geo=code_geo_real, unit="EUR", sinceTimePeriod=SINCE)
+        # 2. ΕνΔΤΚ (ετήσιος δείκτης, 2025=100) — prc_hicp_ainr είναι το νέο dataset
+        df_hicp = load(
+            "prc_hicp_ainr", geo=code_geo_real,
+            coicop18="TOTAL", unit="I25",
+            sinceTimePeriod=SINCE,
+        )
+
+    if df_nom is None or df_nom.empty or df_hicp is None or df_hicp.empty:
+        st.warning("Δεν βρέθηκαν δεδομένα για μισθούς ή πληθωρισμό.")
+    else:
+        nom = df_nom[["time", "value"]].rename(columns={"value": "Ονομαστικός Μισθός"}).copy()
+        hicp = df_hicp[["time", "value"]].rename(columns={"value": "Δείκτης Τιμών"}).copy()
+        df_real = nom.merge(hicp, on="time", how="inner").sort_values("time")
+
+        if df_real.empty:
+            st.warning("Δεν υπάρχουν κοινά έτη με δεδομένα και για τους δύο δείκτες.")
+        else:
+            # Υπολογισμός πραγματικού μισθού: (Ονομαστικός / Δείκτης) * 100
+            df_real["Πραγματικός Μισθός"] = (df_real["Ονομαστικός Μισθός"] / df_real["Δείκτης Τιμών"]) * 100
+
+            # --- Γράφημα με δύο γραμμές: Ονομαστικός vs Πραγματικός ---
+            fig_real = px.line(
+                df_real, x="time", y=["Ονομαστικός Μισθός", "Πραγματικός Μισθός"],
+                markers=True, title=f"Ονομαστικός vs Πραγματικός Μισθός — {sel_geo_real}",
+                labels={"value": "Ευρώ", "variable": "Τύπος"},
+            )
+            fig_real.update_layout(xaxis_title="Έτος", yaxis_title="Ευρώ", hovermode="x unified")
+            st.plotly_chart(fig_real, use_container_width=True)
+
+            # --- Γράφημα δείκτη (βάση = 100 στο επιλεγμένο έτος) ---
+            base_row = df_real[df_real["time"] == str(base_year_real)]
+            if not base_row.empty:
+                base_nom = base_row["Ονομαστικός Μισθός"].iloc[0]
+                base_real = base_row["Πραγματικός Μισθός"].iloc[0]
+
+                df_idx = df_real.copy()
+                df_idx["Δείκτης Ονομαστικού"] = (df_idx["Ονομαστικός Μισθός"] / base_nom) * 100
+                df_idx["Δείκτης Πραγματικού"] = (df_idx["Πραγματικός Μισθός"] / base_real) * 100
+
+                fig_idx = px.line(
+                    df_idx, x="time", y=["Δείκτης Ονομαστικού", "Δείκτης Πραγματικού"],
+                    markers=True,
+                    title=f"Εξέλιξη Μισθών (Δείκτης, {base_year_real} = 100) — {sel_geo_real}",
+                    labels={"value": "Δείκτης", "variable": "Τύπος"},
+                )
+                fig_idx.add_hline(y=100, line_dash="dash", line_color="gray", opacity=0.5)
+                fig_idx.update_layout(xaxis_title="Έτος", yaxis_title=f"Δείκτης ({base_year_real} = 100)", hovermode="x unified")
+                st.plotly_chart(fig_idx, use_container_width=True)
+            else:
+                st.info(f"Το έτος βάσης {base_year_real} δεν υπάρχει στα διαθέσιμα δεδομένα.")
+
+            # --- Expander με πίνακα και CSV ---
+            with st.expander("Πίνακας δεδομένων & λήψη CSV", expanded=False):
+                st.dataframe(df_real, use_container_width=True)
+                st.download_button(
+                    "⬇️ Λήψη CSV (πραγματικοί μισθοί)",
+                    df_real.to_csv(index=False).encode("utf-8"),
+                    file_name=f"real_wages_{code_geo_real}.csv",
+                    mime="text/csv",
+                    key="dl_real_wages",
+                )
+
 with tab_cost:
     st.subheader("Δείκτης Κόστους Εργασίας ανά Κλάδο")
     st.caption("Ετήσιος δείκτης κόστους εργασίας (2020 = 100).")
     render_tab(
         "cost", "lc_lci_r2_a",
-        fixed=dict(unit="I20", s_adj="CA", lcstruct="D1_D4_MD5"),
+        fixed=dict(unit="I20", lcstruct="D1_D4_MD5"),  # ΑΦΑΙΡΕΘΗΚΕ το s_adj="CA"
         y_label="Δείκτης (2020 = 100)", fmt="%{y:.1f}",
         nace_map=NACE_COST, allow_index=True,
     )
