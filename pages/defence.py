@@ -1,13 +1,10 @@
 import streamlit as st
 import pandas as pd
 import plotly.express as px
-from pyeurostat import EuroStatExplorer
+import eurostat
 
 st.title("🛡️ Στρατιωτικές Δαπάνες")
 st.caption("Δεδομένα από τη Eurostat — gov_10a_exp (COFOG)")
-
-# Αρχικοποίηση του explorer (μία φορά)
-es = EuroStatExplorer()
 
 GEO_OPTIONS = {
     "Ελλάδα": "EL", "Γερμανία": "DE", "Γαλλία": "FR",
@@ -29,15 +26,14 @@ UNIT_OPTIONS = {
     "Ποσοστό συνολικών δαπανών (%)": "PC_TOT",
 }
 
-# ==================== ΒΟΗΘΗΤΙΚΕΣ ====================
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_defence(geo: str, cofog: str, unit: str) -> pd.DataFrame:
-    """Κατεβάζει δεδομένα από το gov_10a_exp με φίλτρα, χρησιμοποιώντας pyeurostat."""
+    """Κατεβάζει δεδομένα από το gov_10a_exp και τα μετατρέπει σε long format."""
     try:
-        df = es.client.get_data_df(
+        df = eurostat.get_data_df(
             "gov_10a_exp",
             filter_pars={
-                "freq": "A",  
+                "freq": "A",
                 "geo": geo,
                 "sector": "S13",
                 "cofog99": cofog,
@@ -45,22 +41,25 @@ def fetch_defence(geo: str, cofog: str, unit: str) -> pd.DataFrame:
                 "unit": unit,
                 "startPeriod": "2010",
             },
-            flags=True,  # Δουλεύει σωστά με pyeurostat
+            flags=False,  # Αποφυγή του σφάλματος flags της κλασικής βιβλιοθήκης
         )
         if df is None or df.empty:
             return pd.DataFrame()
 
-        # Μετατροπή από wide σε long (η pyeurostat επιστρέφει έτη ως στήλες)
+        # Η eurostat επιστρέφει ευρεία μορφή: οι στήλες των ετών είναι αριθμητικές
         year_cols = [c for c in df.columns if str(c).isdigit()]
         if not year_cols:
             return pd.DataFrame()
 
+        # Μετατροπή σε long format
+        id_cols = [c for c in df.columns if c not in year_cols]
         df_long = df.melt(
-            id_vars=[c for c in df.columns if c not in year_cols],
+            id_vars=id_cols,
             value_vars=year_cols,
             var_name="time",
             value_name="value",
         ).dropna(subset=["value"])
+
         df_long["time"] = df_long["time"].astype(str)
         return df_long[["time", "value"]].sort_values("time").reset_index(drop=True)
     except Exception as e:
@@ -97,10 +96,8 @@ def show_expander(df, filename):
             )
 
 
-# ==================== TABS ====================
 tab_single, tab_compare = st.tabs(["📊 Ανάλυση Χώρας", "🔍 Σύγκριση Χωρών"])
 
-# ---------- TAB 1: ΜΕΜΟΝΩΜΕΝΗ ΧΩΡΑ ----------
 with tab_single:
     st.subheader("Στρατιωτικές Δαπάνες — Μεμονωμένη Χώρα")
     st.caption(
@@ -108,7 +105,6 @@ with tab_single:
         "Το PC_GDP δείχνει το ποσοστό του ΑΕΠ (στόχος ΝΑΤΟ 2%), το PC_TOT δείχνει το μερίδιο "
         "των συνολικών κρατικών δαπανών που πηγαίνει στην άμυνα."
     )
-
     st.link_button(
         "🔗 Dataset: gov_10a_exp",
         "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table",
@@ -143,16 +139,9 @@ with tab_single:
         df_f = df[years.between(yr_range[0], yr_range[1])].reset_index(drop=True)
 
         fmt = "%{y:.2f}%" if code_unit in ("PC_GDP", "PC_TOT") else "%{y:,.0f}"
-        y_label = sel_unit
-
-        draw_defence(
-            df_f, kind,
-            f"{sel_cofog} — {sel_geo} ({sel_unit})",
-            y_label, fmt,
-        )
+        draw_defence(df_f, kind, f"{sel_cofog} — {sel_geo} ({sel_unit})", sel_unit, fmt)
         show_expander(df_f, f"defence_{code_geo}_{code_cofog}_{code_unit}.csv")
 
-# ---------- TAB 2: ΣΥΓΚΡΙΣΗ ----------
 with tab_compare:
     st.subheader("Σύγκριση Χωρών — Στρατιωτικές Δαπάνες")
     st.caption(
@@ -201,11 +190,6 @@ with tab_compare:
             df_cmp = df_all[years_all.between(yr_cmp[0], yr_cmp[1])].reset_index(drop=True)
 
             fmt = "%{y:.2f}%" if cmp_unit_code in ("PC_GDP", "PC_TOT") else "%{y:,.0f}"
-            draw_defence(
-                df_cmp, "Γραμμή",
-                f"{cmp_cofog} — Σύγκριση ({cmp_unit})",
-                cmp_unit, fmt,
-                color="Χώρα",
-                show_text=False,
-            )
+            draw_defence(df_cmp, "Γραμμή", f"{cmp_cofog} — Σύγκριση ({cmp_unit})",
+                         cmp_unit, fmt, color="Χώρα", show_text=False)
             show_expander(df_cmp, f"defence_comparison_{cmp_cofog_code}_{cmp_unit_code}.csv")
