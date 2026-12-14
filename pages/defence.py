@@ -37,6 +37,7 @@ def fetch_defence(geo: str, cofog: str, unit: str) -> pd.DataFrame:
         df = es.client.get_data_df(
             "gov_10a_exp",
             filter_pars={
+                "freq": "A",  
                 "geo": geo,
                 "sector": "S13",
                 "cofog99": cofog,
