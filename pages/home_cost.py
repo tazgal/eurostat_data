@@ -30,6 +30,13 @@ def filter_dim(df: pd.DataFrame, dim: str, value: str) -> pd.DataFrame:
     return df[df[dim] == value]
 
 
+def dedupe_time(df: pd.DataFrame) -> pd.DataFrame:
+    """Κρατά μία τιμή ανά περίοδο, αποτρέποντας το πριονωτό γράφημα."""
+    if df.empty or "time" not in df.columns:
+        return df
+    return df.drop_duplicates(subset=["time"], keep="first").sort_values("time").reset_index(drop=True)
+
+
 # ==================== TAB 1: ΔΕΙΚΤΗΣ ΕΝΟΙΚΙΩΝ (HICP) ====================
 with tab_rent:
     st.markdown("### Δείκτης Ενοικίων — HICP (Actual rentals for housing)")
@@ -81,9 +88,8 @@ with tab_rent:
     if df_rent.empty:
         st.warning(f"Δεν βρέθηκαν δεδομένα για {sel_geo_rent} στη μονάδα «{rent_unit_label}».")
     else:
-        df_rent_display = (
+        df_rent_display = dedupe_time(
             df_rent[["time", "value"]].rename(columns={"value": rent_unit_label})
-            .sort_values("time").reset_index(drop=True)
         )
 
         latest_rent = df_rent_display.iloc[-1][rent_unit_label]
@@ -148,7 +154,9 @@ with tab_rent:
             df_c = filter_dim(df_c, "coicop", "CP041")
             df_c = filter_dim(df_c, "unit", selected_unit_rent)
             if not df_c.empty:
-                df_c = df_c[["time", "value"]].rename(columns={"value": rent_unit_label})
+                df_c = dedupe_time(
+                    df_c[["time", "value"]].rename(columns={"value": rent_unit_label})
+                )
                 df_c["Χώρα"] = label
                 frames_rent.append(df_c)
 
@@ -207,9 +215,8 @@ with tab_ob:
     if df_ob.empty:
         st.warning(f"Δεν βρέθηκαν δεδομένα για {sel_geo_ob}.")
     else:
-        df_ob_display = (
+        df_ob_display = dedupe_time(
             df_ob[["time", "value"]].rename(columns={"value": "Ποσοστό (%)"})
-            .sort_values("time").reset_index(drop=True)
         )
         years_ob = df_ob_display["time"].str[:4].astype(int)
 
@@ -278,7 +285,9 @@ with tab_ob:
             df_c = filter_dim(df_c, "incgrp", "TOTAL")
             df_c = filter_dim(df_c, "tenure", "TOTAL")
             if not df_c.empty:
-                df_c = df_c[["time", "value"]].rename(columns={"value": "Ποσοστό (%)"})
+                df_c = dedupe_time(
+                    df_c[["time", "value"]].rename(columns={"value": "Ποσοστό (%)"})
+                )
                 df_c["Χώρα"] = label
                 frames_ob.append(df_c)
 
@@ -364,11 +373,9 @@ with tab_hpi:
     selected_unit_hpi = unit_map_hpi[hpi_unit_label]
 
     with st.spinner("Φόρτωση από Eurostat…"):
-        # Περνάμε ρητά το unit στο API και κρατάμε post-hoc φίλτρα ως δικλείδα
         df_hpi = fetch_eurostat(
             dataset_hpi,
             geo=sel_geo_hpi_code,
-            unit=selected_unit_hpi,
             sinceTimePeriod="2015-Q1",
         )
         df_hpi = filter_dim(df_hpi, "unit", selected_unit_hpi)
@@ -385,9 +392,8 @@ with tab_hpi:
         else:
             st.warning(f"Δεν βρέθηκαν δεδομένα για {sel_geo_hpi} στη μονάδα «{hpi_unit_label}».")
     else:
-        df_hpi_display = (
+        df_hpi_display = dedupe_time(
             df_hpi[["time", "value"]].rename(columns={"value": hpi_unit_label})
-            .sort_values("time").reset_index(drop=True)
         )
 
         latest_hpi = df_hpi_display.iloc[-1][hpi_unit_label]
@@ -448,13 +454,14 @@ with tab_hpi:
             df_c = fetch_eurostat(
                 dataset_hpi,
                 geo=code,
-                unit=selected_unit_hpi,
                 sinceTimePeriod="2015-Q1",
             )
             df_c = filter_dim(df_c, "unit", selected_unit_hpi)
             df_c = filter_dim(df_c, "purchase", "TOTAL")
             if not df_c.empty:
-                df_c = df_c[["time", "value"]].rename(columns={"value": hpi_unit_label})
+                df_c = dedupe_time(
+                    df_c[["time", "value"]].rename(columns={"value": hpi_unit_label})
+                )
                 df_c["Χώρα"] = label
                 frames_hpi.append(df_c)
 
