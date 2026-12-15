@@ -4,12 +4,12 @@ import plotly.express as px
 from utils import fetch_eurostat
 
 st.title("🏠 Κόστος Στέγασης")
-st.caption("Δεδομένα από Eurostat — Επιβάρυνση στέγασης, τιμές κατοικιών, ενοίκια")
+st.caption("Δεδομένα από Eurostat — Επιβάρυνση στέγασης, τιμές κατοικιών, ενοίκια (HICP)")
 
 tab_ob, tab_hpi, tab_rent, tab_extra = st.tabs([
     "📊 Επιβάρυνση Κόστους Στέγασης",
     "🏡 Δείκτης Τιμών Κατοικιών",
-    "🔑 Δείκτης Ενοικίων",
+    "🔑 Δείκτης Ενοικίων (HICP)",
     "📎 Συμπληρωματικά",
 ])
 
@@ -226,7 +226,6 @@ with tab_hpi:
             geo=sel_geo_hpi_code,
             sinceTimePeriod="2015-Q1",
         )
-        # Φιλτράρουμε μετά τη λήψη, ώστε να μην σπάσει αν η fetch_eurostat δεν περνά το unit
         df_hpi = filter_dim(df_hpi, "unit", selected_unit_hpi)
         df_hpi = filter_dim(df_hpi, "purchase", "TOTAL")
 
@@ -345,19 +344,19 @@ with tab_hpi:
             )
             st.dataframe(summary_hpi, use_container_width=True)
 
-# ==================== TAB 3: ΔΕΙΚΤΗΣ ΕΝΟΙΚΙΩΝ ====================
+# ==================== TAB 3: ΔΕΙΚΤΗΣ ΕΝΟΙΚΙΩΝ (HICP) ====================
 with tab_rent:
-    st.markdown("### Δείκτης Ενοικίων (HRI)")
-    st.caption("Dataset: prc_hri_cap_m — Μηνιαίος δείκτης ενοικίων πρωτευουσών (2025=100)")
+    st.markdown("### Δείκτης Ενοικίων — HICP (Actual rentals for housing)")
+    st.caption("Dataset: prc_hicp_midx — Μηνιαίος Εναρμονισμένος Δείκτης Τιμών Καταναλωτή, COICOP CP041")
 
     st.link_button(
         "🔗 Άνοιγμα dataset στη Eurostat",
-        "https://ec.europa.eu/eurostat/databrowser/view/prc_hri_cap_m/default/table",
+        "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_midx/default/table",
     )
 
     st.info(
-        "Ο δείκτης ενοικίων μετρά **μεταβολές τιμών** (2025=100) και δεν αντιπροσωπεύει το απόλυτο ποσό των ενοικίων. "
-        "Το dataset δημοσιεύει μόνο τον δείκτη — δεν υπάρχουν ξεχωριστές μονάδες όπως ετήσια/μηνιαία μεταβολή."
+        "Ο δείκτης ενοικίων προέρχεται από το **HICP** (COICOP `CP041` — Actual rentals for housing). "
+        "Μετρά **μεταβολές τιμών** (δείκτης, 2015=100) και καλύπτει και την Ελλάδα."
     )
 
     col_rent1, col_rent2 = st.columns(2)
@@ -365,29 +364,48 @@ with tab_rent:
         sel_geo_rent = st.selectbox("Χώρα", list(geo_housing.keys()), key="rent_geo")
         sel_geo_rent_code = geo_housing[sel_geo_rent]
     with col_rent2:
-        rent_freq = st.selectbox("Συχνότητα", ["Μηνιαία"], key="rent_freq")
+        rent_unit_label = st.selectbox(
+            "Μονάδα μέτρησης",
+            [
+                "Δείκτης (2015=100)",
+                "Ετήσια μεταβολή (%)",
+                "Μηνιαία μεταβολή (%)",
+            ],
+            key="rent_unit",
+        )
+
+    unit_map_rent = {
+        "Δείκτης (2015=100)": "I15",
+        "Ετήσια μεταβολή (%)": "RCH_A",
+        "Μηνιαία μεταβολή (%)": "RCH_M",
+    }
+    selected_unit_rent = unit_map_rent[rent_unit_label]
 
     with st.spinner("Φόρτωση από Eurostat…"):
         df_rent = fetch_eurostat(
-            "prc_hri_cap_m",
+            "prc_hicp_midx",
             geo=sel_geo_rent_code,
-            sinceTimePeriod="2020-01",
+            coicop="CP041",
+            unit=selected_unit_rent,
+            sinceTimePeriod="2015-01",
         )
+        df_rent = filter_dim(df_rent, "coicop", "CP041")
+        df_rent = filter_dim(df_rent, "unit", selected_unit_rent)
 
     if df_rent.empty:
-        st.warning(f"Δεν βρέθηκαν δεδομένα για {sel_geo_rent}.")
+        st.warning(f"Δεν βρέθηκαν δεδομένα για {sel_geo_rent} στη μονάδα «{rent_unit_label}».")
     else:
         df_rent_display = (
-            df_rent[["time", "value"]].rename(columns={"value": "Δείκτης (2025=100)"})
+            df_rent[["time", "value"]].rename(columns={"value": rent_unit_label})
             .sort_values("time").reset_index(drop=True)
         )
 
-        latest_rent = df_rent_display.iloc[-1]["Δείκτης (2025=100)"]
-        prev_rent = df_rent_display.iloc[-2]["Δείκτης (2025=100)"] if len(df_rent_display) > 1 else latest_rent
+        latest_rent = df_rent_display.iloc[-1][rent_unit_label]
+        prev_rent = df_rent_display.iloc[-2][rent_unit_label] if len(df_rent_display) > 1 else latest_rent
         c1, c2, c3 = st.columns(3)
         c1.metric("Τελευταία τιμή", f"{latest_rent:.1f}", f"{latest_rent - prev_rent:+.1f}", delta_color="inverse")
-        c2.metric("Μέσος όρος", f"{df_rent_display['Δείκτης (2025=100)'].mean():.1f}")
-        c3.metric("Μέγιστη", f"{df_rent_display['Δείκτης (2025=100)'].max():.1f}")
+        c2.metric("Μέσος όρος", f"{df_rent_display[rent_unit_label].mean():.1f}")
+        c3.metric("Μέγιστη", f"{df_rent_display[rent_unit_label].max():.1f}")
 
         st.divider()
 
@@ -395,15 +413,15 @@ with tab_rent:
             "Τύπος γραφήματος", ["Γραμμή", "Ράβδοι", "Περιοχή"],
             horizontal=True, key="rent_chart_style"
         )
-        title_rent = f"Δείκτης ενοικίων — {sel_geo_rent}"
+        title_rent = f"Δείκτης ενοικίων HICP (CP041) — {sel_geo_rent} ({rent_unit_label})"
         if chart_style_rent == "Γραμμή":
-            fig_rent = px.line(df_rent_display, x="time", y="Δείκτης (2025=100)", title=title_rent, markers=True)
+            fig_rent = px.line(df_rent_display, x="time", y=rent_unit_label, title=title_rent, markers=True)
         elif chart_style_rent == "Ράβδοι":
-            fig_rent = px.bar(df_rent_display, x="time", y="Δείκτης (2025=100)", title=title_rent)
+            fig_rent = px.bar(df_rent_display, x="time", y=rent_unit_label, title=title_rent)
         else:
-            fig_rent = px.area(df_rent_display, x="time", y="Δείκτης (2025=100)", title=title_rent)
+            fig_rent = px.area(df_rent_display, x="time", y=rent_unit_label, title=title_rent)
 
-        fig_rent.update_layout(xaxis_title="Περίοδος", yaxis_title="Δείκτης (2025=100)", hovermode="x unified")
+        fig_rent.update_layout(xaxis_title="Περίοδος", yaxis_title=rent_unit_label, hovermode="x unified")
         st.plotly_chart(fig_rent, use_container_width=True)
 
         with st.expander("Πίνακας δεδομένων", expanded=False):
@@ -411,7 +429,7 @@ with tab_rent:
             st.download_button(
                 "⬇️ Λήψη CSV",
                 df_rent_display.to_csv(index=False).encode("utf-8"),
-                file_name=f"housing_rent_{sel_geo_rent_code}.csv", mime="text/csv",
+                file_name=f"housing_rent_hicp_{sel_geo_rent_code}_{selected_unit_rent}.csv", mime="text/csv",
             )
 
     if st.button("🔄 Ανανέωση δεδομένων", key="refresh_rent"):
@@ -419,7 +437,7 @@ with tab_rent:
         st.rerun()
 
     st.divider()
-    st.markdown("### 🔍 Συγκρίσεις χωρών — Δείκτης ενοικίων")
+    st.markdown("### 🔍 Συγκρίσεις χωρών — Δείκτης ενοικίων (HICP)")
 
     compare_rent = st.multiselect(
         "Επιλέξτε χώρες για σύγκριση",
@@ -435,12 +453,16 @@ with tab_rent:
         for label in compare_rent:
             code = geo_housing[label]
             df_c = fetch_eurostat(
-                "prc_hri_cap_m",
+                "prc_hicp_midx",
                 geo=code,
-                sinceTimePeriod="2020-01",
+                coicop="CP041",
+                unit=selected_unit_rent,
+                sinceTimePeriod="2015-01",
             )
+            df_c = filter_dim(df_c, "coicop", "CP041")
+            df_c = filter_dim(df_c, "unit", selected_unit_rent)
             if not df_c.empty:
-                df_c = df_c[["time", "value"]].rename(columns={"value": "Δείκτης (2025=100)"})
+                df_c = df_c[["time", "value"]].rename(columns={"value": rent_unit_label})
                 df_c["Χώρα"] = label
                 frames_rent.append(df_c)
 
@@ -449,18 +471,18 @@ with tab_rent:
         else:
             df_rent_all = pd.concat(frames_rent, ignore_index=True).sort_values("time")
             fig_rent_cmp = px.line(
-                df_rent_all, x="time", y="Δείκτης (2025=100)", color="Χώρα", markers=True,
-                title="Σύγκριση δεικτών ενοικίων"
+                df_rent_all, x="time", y=rent_unit_label, color="Χώρα", markers=True,
+                title=f"Σύγκριση δεικτών ενοικίων HICP ({rent_unit_label})"
             )
-            fig_rent_cmp.update_layout(xaxis_title="Περίοδος", yaxis_title="Δείκτης (2025=100)", hovermode="x unified")
+            fig_rent_cmp.update_layout(xaxis_title="Περίοδος", yaxis_title=rent_unit_label, hovermode="x unified")
             st.plotly_chart(fig_rent_cmp, use_container_width=True)
 
             summary_rent = (
                 df_rent_all.sort_values("time")
                 .groupby("Χώρα")
-                .agg(Τελευταία=("Δείκτης (2025=100)", "last"),
-                     Μέση=("Δείκτης (2025=100)", "mean"),
-                     Μέγιστη=("Δείκτης (2025=100)", "max"))
+                .agg(Τελευταία=(rent_unit_label, "last"),
+                     Μέση=(rent_unit_label, "mean"),
+                     Μέγιστη=(rent_unit_label, "max"))
                 .round(1)
             )
             st.dataframe(summary_rent, use_container_width=True)
@@ -480,17 +502,17 @@ with tab_extra:
     | `ilc_lvho07c` | Επιβάρυνση κατά καθεστώς ιδιοκτησίας |
     | `prc_hpi_q` | Δείκτης τιμών κατοικιών (τριμηνιαίος) |
     | `prc_hpi_ooq` | Δείκτης τιμών κατοικιών ιδιοκτητών-χρηστών |
-    | `prc_hri_cap_m` | Μηνιαίος δείκτης ενοικίων πρωτευουσών |
+    | `prc_hicp_midx` | HICP — μηνιαίος δείκτης (COICOP `CP041` = Actual rentals for housing) |
 
-    **Σημείωση:** Ο δείκτης ενοικίων (HRI) βασίζεται σε εθελοντική υποβολή στοιχείων από τα κράτη μέλη και δεν καλύπτει όλες τις χώρες της ΕΕ.
+    **Σημείωση:** Το `prc_hri_cap_m` (δείκτης ενοικίων πρωτευουσών) βασίζεται σε εθελοντική υποβολή και **δεν περιλαμβάνει την Ελλάδα** — γι' αυτό χρησιμοποιείται το HICP (`prc_hicp_midx`, `coicop=CP041`), το οποίο καλύπτει την Ελλάδα.
     """)
 
     st.markdown("#### HICP — Κατηγορία στέγασης (έμμεση αναφορά)")
     st.caption("Το HICP περιλαμβάνει την κατηγορία «Στέγαση, ύδρευση, ηλεκτρισμός, φυσικό αέριο» και «Πραγματικά ενοίκια»")
 
     st.link_button(
-        "🔗 HICP — Μηνιαία δεδομένα (prc_hicp_minr)",
-        "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_minr/default/table",
+        "🔗 HICP — Μηνιαία δεδομένα (prc_hicp_midx)",
+        "https://ec.europa.eu/eurostat/databrowser/view/prc_hicp_midx/default/table",
     )
 
     st.link_button(
