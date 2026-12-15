@@ -8,7 +8,7 @@ pg = st.navigation([
     st.Page("pages/energy.py", title="⚡ Ενέργεια"),
     st.Page("pages/salaries.py", title="📊 Απασχόληση - Μισθοί κα"),
     st.Page("pages/defence.py", title= "🛡️ Στρατιωτικές Δαπάνες"),
-    st.Page("pages/home_cost.py", title= "🛡️ Κόστος κατοικίας"),
+    st.Page("pages/home_cost.py", title= "🏠 Κόστος κατοικίας"),
 ])
 pg.run()
 
