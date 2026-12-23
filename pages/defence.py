@@ -26,6 +26,8 @@ UNIT_OPTIONS = {
     "Ποσοστό συνολικών δαπανών (%)": "PC_TOT",
 }
 
+CHART_OPTIONS = ("Γραμμή", "Ράβδοι", "Περιοχή")
+
 
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_defence(geo: str, cofog: str, unit: str) -> pd.DataFrame:
@@ -71,16 +73,15 @@ def draw_defence(df, kind, title, y_label, fmt, color=None, show_text=True):
         return
     if kind == "Γραμμή":
         fig = px.line(df, x="time", y="value", color=color, markers=True, title=title)
-        if show_text:
+        if show_text and not color:
             fig.update_traces(mode="lines+markers+text", texttemplate=fmt, textposition="top center")
     elif kind == "Περιοχή":
         fig = px.area(df, x="time", y="value", color=color, title=title)
-        if show_text and not color:
-            fig.update_traces(texttemplate=fmt, textposition="top center")
     else:  # Ράβδοι
         fig = px.bar(df, x="time", y="value", color=color, title=title,
                      barmode="group" if color else "relative")
-        fig.update_traces(texttemplate=fmt, textposition="outside")
+        if not color:
+            fig.update_traces(texttemplate=fmt, textposition="outside")
     fig.update_layout(xaxis_title="Έτος", yaxis_title=y_label, hovermode="x unified")
     st.plotly_chart(fig, use_container_width=True)
 
@@ -98,14 +99,164 @@ def show_expander(df, filename):
             )
 
 
-CHART_OPTIONS = ("Γραμμή", "Ράβδοι", "Περιοχή")
+def show_metrics_single(df, unit_code, is_absolute=False):
+    """Metrics για μία χώρα (ή μία σειρά)."""
+    if df.empty:
+        return
+    v = df["value"].dropna()
+    if v.empty:
+        return
 
-tab_single, tab_compare, tab_absolute = st.tabs(
-    ["📊 Ανάλυση Χώρας", "🔍 Σύγκριση Χωρών", "💶 Απόλυτα Μεγέθη"]
+    # Μετατροπή σε δισ. ευρώ αν είναι απόλυτα
+    if is_absolute:
+        v = v / 1000.0
+        suffix = " δισ. €"
+        fmt_val = lambda x: f"{x:,.1f}{suffix}"
+    elif unit_code in ("PC_GDP", "PC_TOT"):
+        suffix = "%"
+        fmt_val = lambda x: f"{x:,.2f}{suffix}"
+    else:
+        suffix = " εκ. €"
+        fmt_val = lambda x: f"{x:,.0f}{suffix}"
+
+    first_year = df["time"].iloc[0]
+    last_year = df["time"].iloc[-1]
+    first_val = v.iloc[0]
+    last_val = v.iloc[-1]
+    total = v.sum()
+    mean = v.mean()
+    change_pct = ((last_val - first_val) / first_val * 100) if first_val != 0 else None
+
+    c1, c2, c3, c4 = st.columns(4)
+    c1.metric(f"Τελευταία τιμή ({last_year})", fmt_val(last_val))
+    c2.metric("Μέση ετήσια τιμή", fmt_val(mean))
+    c3.metric(f"Σύνολο περιόδου ({first_year}–{last_year})", fmt_val(total))
+    if change_pct is not None:
+        c4.metric(
+            f"Μεταβολή {first_year}→{last_year}",
+            f"{change_pct:+.1f}%",
+            delta=f"{last_val - first_val:+,.1f}",
+            delta_color="normal",
+        )
+
+
+def show_metrics_multi(df, unit_code, is_absolute=False):
+    """Metrics για πολλές χώρες — συνολικό άθροισμα και ανά χώρα."""
+    if df.empty:
+        return
+    v = df["value"].dropna()
+    if v.empty:
+        return
+
+    if is_absolute:
+        v = v / 1000.0
+        suffix = " δισ. €"
+        fmt_val = lambda x: f"{x:,.1f}{suffix}"
+    elif unit_code in ("PC_GDP", "PC_TOT"):
+        suffix = "%"
+        fmt_val = lambda x: f"{x:,.2f}{suffix}"
+    else:
+        suffix = " εκ. €"
+        fmt_val = lambda x: f"{x:,.0f}{suffix}"
+
+    first_year = df["time"].iloc[0]
+    last_year = df["time"].iloc[-1]
+    total_all = v.sum()
+    mean_all = v.mean()
+    last_year_df = df[df["time"] == last_year]
+    last_total = last_year_df["value"].sum() / (1000.0 if is_absolute else 1.0)
+
+    c1, c2, c3 = st.columns(3)
+    c1.metric(f"Σύνολο περιόδου ({first_year}–{last_year})", fmt_val(total_all))
+    c2.metric("Μέση ετήσια τιμή (όλων)", fmt_val(mean_all))
+    c3.metric(f"Σύνολο {last_year}", fmt_val(last_total))
+
+    # Ανά χώρα summary
+    with st.expander("Ανά χώρα — σύνολο περιόδου", expanded=False):
+        summary = (
+            df.assign(value=df["value"] / (1000.0 if is_absolute else 1.0))
+            .groupby("Χώρα")["value"]
+            .sum()
+            .sort_values(ascending=False)
+            .reset_index()
+            .rename(columns={"value": "Σύνολο περιόδου"})
+        )
+        st.dataframe(summary, use_container_width=True)
+
+
+tab_absolute, tab_single, tab_compare = st.tabs(
+    ["💶 Απόλυτα Μεγέθη", "📊 Ανάλυση Χώρας", "🔍 Σύγκριση Χωρών"]
 )
 
 
-# ==================== TAB 1: ΑΝΑΛΥΣΗ ΧΩΡΑΣ ====================
+# ==================== TAB 1: ΑΠΟΛΥΤΑ ΜΕΓΕΘΗ ====================
+with tab_absolute:
+    st.subheader("Στρατιωτικές Δαπάνες — Απόλυτα Μεγέθη (δισ. ευρώ)")
+    st.caption(
+        "Απόλυτες στρατιωτικές δαπάνες γενικής κυβέρνησης (COFOG GF02), σε δισεκατομμύρια ευρώ. "
+        "Κατάλληλο για σύγκριση του όγκου των δαπανών μεταξύ χωρών, αλλά δεν αντανακλά τη σχετική επιβάρυνση του ΑΕΠ."
+    )
+    st.link_button(
+        "🔗 Dataset: gov_10a_exp",
+        "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table",
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        abs_cofog = st.selectbox("Κατηγορία COFOG", list(COFOG_OPTIONS.keys()), key="abs_cofog")
+        abs_cofog_code = COFOG_OPTIONS[abs_cofog]
+    with col2:
+        abs_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="abs_chart")
+
+    abs_geos = st.multiselect(
+        "Χώρες",
+        list(GEO_OPTIONS.keys()),
+        default=["Ελλάδα", "Γερμανία", "Γαλλία", "Ιταλία", "Μέσος όρος ΕΕ"],
+        key="abs_geos",
+    )
+
+    if not abs_geos:
+        st.info("Επιλέξτε τουλάχιστον μία χώρα.")
+    else:
+        frames = []
+        for label in abs_geos:
+            d = fetch_defence(GEO_OPTIONS[label], abs_cofog_code, "MIO_EUR")
+            if not d.empty:
+                d = d.copy()
+                d["Χώρα"] = label
+                frames.append(d)
+
+        if not frames:
+            st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
+        else:
+            df_abs = pd.concat(frames, ignore_index=True).sort_values("time")
+            df_abs["value"] = df_abs["value"] / 1000.0  # εκατ. -> δισ.
+            years_abs = df_abs["time"].astype(int)
+
+            yr_abs = st.slider(
+                "Εύρος ετών",
+                int(years_abs.min()), int(years_abs.max()),
+                (int(years_abs.min()), int(years_abs.max())),
+                key="abs_years",
+            )
+            df_abs_f = df_abs[years_abs.between(yr_abs[0], yr_abs[1])].reset_index(drop=True)
+
+            # Metrics
+            show_metrics_multi(df_abs_f, "MIO_EUR", is_absolute=True)
+
+            draw_defence(
+                df_abs_f,
+                abs_kind,
+                f"{abs_cofog} — Απόλυτα μεγέθη (δισ. ευρώ)",
+                "Δισεκατομμύρια ευρώ",
+                "%{y:,.1f}",
+                color="Χώρα",
+                show_text=False,
+            )
+            show_expander(df_abs_f, f"defence_absolute_{abs_cofog_code}.csv")
+
+
+# ==================== TAB 2: ΑΝΑΛΥΣΗ ΧΩΡΑΣ ====================
 with tab_single:
     st.subheader("Στρατιωτικές Δαπάνες — Μεμονωμένη Χώρα")
     st.caption(
@@ -146,12 +297,15 @@ with tab_single:
         )
         df_f = df[years.between(yr_range[0], yr_range[1])].reset_index(drop=True)
 
+        # Metrics
+        show_metrics_single(df_f, code_unit, is_absolute=False)
+
         fmt = "%{y:.2f}%" if code_unit in ("PC_GDP", "PC_TOT") else "%{y:,.0f}"
         draw_defence(df_f, kind, f"{sel_cofog} — {sel_geo} ({sel_unit})", sel_unit, fmt)
         show_expander(df_f, f"defence_{code_geo}_{code_cofog}_{code_unit}.csv")
 
 
-# ==================== TAB 2: ΣΥΓΚΡΙΣΗ ΧΩΡΩΝ ====================
+# ==================== TAB 3: ΣΥΓΚΡΙΣΗ ΧΩΡΩΝ ====================
 with tab_compare:
     st.subheader("Σύγκριση Χωρών — Στρατιωτικές Δαπάνες")
     st.caption(
@@ -201,72 +355,10 @@ with tab_compare:
             )
             df_cmp = df_all[years_all.between(yr_cmp[0], yr_cmp[1])].reset_index(drop=True)
 
+            # Metrics
+            show_metrics_multi(df_cmp, cmp_unit_code, is_absolute=False)
+
             fmt = "%{y:.2f}%" if cmp_unit_code in ("PC_GDP", "PC_TOT") else "%{y:,.0f}"
             draw_defence(df_cmp, cmp_kind, f"{cmp_cofog} — Σύγκριση ({cmp_unit})",
                          cmp_unit, fmt, color="Χώρα", show_text=False)
             show_expander(df_cmp, f"defence_comparison_{cmp_cofog_code}_{cmp_unit_code}.csv")
-
-
-# ==================== TAB 3: ΑΠΟΛΥΤΑ ΜΕΓΕΘΗ ====================
-with tab_absolute:
-    st.subheader("Στρατιωτικές Δαπάνες — Απόλυτα Μεγέθη (δισ. ευρώ)")
-    st.caption(
-        "Απόλυτες στρατιωτικές δαπάνες γενικής κυβέρνησης (COFOG GF02), σε δισεκατομμύρια ευρώ. "
-        "Κατάλληλο για σύγκριση του όγκου των δαπανών μεταξύ χωρών, αλλά δεν αντανακλά τη σχετική επιβάρυνση του ΑΕΠ."
-    )
-    st.link_button(
-        "🔗 Dataset: gov_10a_exp",
-        "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table",
-    )
-
-    col1, col2 = st.columns(2)
-    with col1:
-        abs_cofog = st.selectbox("Κατηγορία COFOG", list(COFOG_OPTIONS.keys()), key="abs_cofog")
-        abs_cofog_code = COFOG_OPTIONS[abs_cofog]
-    with col2:
-        abs_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="abs_chart")
-
-    abs_geos = st.multiselect(
-        "Χώρες",
-        list(GEO_OPTIONS.keys()),
-        default=["Ελλάδα", "Γερμανία", "Γαλλία", "Ιταλία", "Μέσος όρος ΕΕ"],
-        key="abs_geos",
-    )
-
-    if not abs_geos:
-        st.info("Επιλέξτε τουλάχιστον μία χώρα.")
-    else:
-        frames = []
-        for label in abs_geos:
-            d = fetch_defence(GEO_OPTIONS[label], abs_cofog_code, "MIO_EUR")
-            if not d.empty:
-                d = d.copy()
-                d["Χώρα"] = label
-                frames.append(d)
-
-        if not frames:
-            st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
-        else:
-            df_abs = pd.concat(frames, ignore_index=True).sort_values("time")
-            # Μετατροπή από εκατομμύρια σε δισεκατομμύρια ευρώ
-            df_abs["value"] = df_abs["value"] / 1000.0
-            years_abs = df_abs["time"].astype(int)
-
-            yr_abs = st.slider(
-                "Εύρος ετών",
-                int(years_abs.min()), int(years_abs.max()),
-                (int(years_abs.min()), int(years_abs.max())),
-                key="abs_years",
-            )
-            df_abs_f = df_abs[years_abs.between(yr_abs[0], yr_abs[1])].reset_index(drop=True)
-
-            draw_defence(
-                df_abs_f,
-                abs_kind,
-                f"{abs_cofog} — Απόλυτα μεγέθη (δισ. ευρώ)",
-                "Δισεκατομμύρια ευρώ",
-                "%{y:,.1f}",
-                color="Χώρα",
-                show_text=False,
-            )
-            show_expander(df_abs_f, f"defence_absolute_{abs_cofog_code}.csv")
