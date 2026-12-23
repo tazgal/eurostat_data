@@ -154,10 +154,10 @@ def render_tab(prefix, dataset, fixed, y_label, fmt, nace_map=None, allow_index=
 # ==================== ΚΑΡΤΕΛΕΣ (TABS) ====================
 tab_salary, tab_real, tab_cost, tab_emp = st.tabs(
     (
-        "💰 Μέσος μισθός (nama_10_fte)",
+        "💰 Μέσος μισθός",
         "💶 Πραγματικοί Μισθοί",
-        "📈 Κόστος εργασίας (lc_lci_r2_a)",
-        "📊 Απασχόληση ανά κλάδο (lfsa_eisn2)",
+        "📈 Κόστος εργασίας",
+        "📊 Απασχόληση ανά κλάδο",
     )
 )
 
