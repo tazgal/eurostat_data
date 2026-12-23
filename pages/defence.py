@@ -73,11 +73,14 @@ def draw_defence(df, kind, title, y_label, fmt, color=None, show_text=True):
         fig = px.line(df, x="time", y="value", color=color, markers=True, title=title)
         if show_text:
             fig.update_traces(mode="lines+markers+text", texttemplate=fmt, textposition="top center")
-    else:
+    elif kind == "Περιοχή":
+        fig = px.area(df, x="time", y="value", color=color, title=title)
+        if show_text and not color:
+            fig.update_traces(texttemplate=fmt, textposition="top center")
+    else:  # Ράβδοι
         fig = px.bar(df, x="time", y="value", color=color, title=title,
                      barmode="group" if color else "relative")
-        if show_text:
-            fig.update_traces(texttemplate=fmt, textposition="outside")
+        fig.update_traces(texttemplate=fmt, textposition="outside")
     fig.update_layout(xaxis_title="Έτος", yaxis_title=y_label, hovermode="x unified")
     st.plotly_chart(fig, use_container_width=True)
 
@@ -94,6 +97,8 @@ def show_expander(df, filename):
                 key=f"dl_{filename}",
             )
 
+
+CHART_OPTIONS = ("Γραμμή", "Ράβδοι", "Περιοχή")
 
 tab_single, tab_compare, tab_absolute = st.tabs(
     ["📊 Ανάλυση Χώρας", "🔍 Σύγκριση Χωρών", "💶 Απόλυτα Μεγέθη"]
@@ -124,7 +129,7 @@ with tab_single:
         sel_unit = st.selectbox("Μονάδα", list(UNIT_OPTIONS.keys()), key="def_unit")
         code_unit = UNIT_OPTIONS[sel_unit]
     with col4:
-        kind = st.radio("Γράφημα", ("Γραμμή", "Ράβδοι"), horizontal=True, key="def_chart")
+        kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="def_chart")
 
     with st.spinner("Φόρτωση…"):
         df = fetch_defence(code_geo, code_cofog, code_unit)
@@ -162,7 +167,7 @@ with tab_compare:
         cmp_unit = st.selectbox("Μονάδα", list(UNIT_OPTIONS.keys()), key="cmp_unit")
         cmp_unit_code = UNIT_OPTIONS[cmp_unit]
     with col3:
-        cmp_kind = st.radio("Γράφημα", ("Γραμμή", "Ράβδοι"), horizontal=True, key="cmp_chart")
+        cmp_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="cmp_chart")
 
     cmp_geos = st.multiselect(
         "Χώρες",
@@ -204,9 +209,9 @@ with tab_compare:
 
 # ==================== TAB 3: ΑΠΟΛΥΤΑ ΜΕΓΕΘΗ ====================
 with tab_absolute:
-    st.subheader("Στρατιωτικές Δαπάνες — Απόλυτα Μεγέθη (εκατομμύρια ευρώ)")
+    st.subheader("Στρατιωτικές Δαπάνες — Απόλυτα Μεγέθη (δισ. ευρώ)")
     st.caption(
-        "Απόλυτες στρατιωτικές δαπάνες γενικής κυβέρνησης (COFOG GF02), σε εκατομμύρια ευρώ. "
+        "Απόλυτες στρατιωτικές δαπάνες γενικής κυβέρνησης (COFOG GF02), σε δισεκατομμύρια ευρώ. "
         "Κατάλληλο για σύγκριση του όγκου των δαπανών μεταξύ χωρών, αλλά δεν αντανακλά τη σχετική επιβάρυνση του ΑΕΠ."
     )
     st.link_button(
@@ -214,14 +219,12 @@ with tab_absolute:
         "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table",
     )
 
-    col1, col2, col3 = st.columns(3)
+    col1, col2 = st.columns(2)
     with col1:
         abs_cofog = st.selectbox("Κατηγορία COFOG", list(COFOG_OPTIONS.keys()), key="abs_cofog")
         abs_cofog_code = COFOG_OPTIONS[abs_cofog]
     with col2:
-        abs_kind = st.radio("Γράφημα", ("Γραμμή", "Ράβδοι"), horizontal=True, key="abs_chart")
-    with col3:
-        abs_show_text = st.checkbox("Εμφάνιση τιμών", value=False, key="abs_show_text")
+        abs_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="abs_chart")
 
     abs_geos = st.multiselect(
         "Χώρες",
@@ -245,6 +248,8 @@ with tab_absolute:
             st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
         else:
             df_abs = pd.concat(frames, ignore_index=True).sort_values("time")
+            # Μετατροπή από εκατομμύρια σε δισεκατομμύρια ευρώ
+            df_abs["value"] = df_abs["value"] / 1000.0
             years_abs = df_abs["time"].astype(int)
 
             yr_abs = st.slider(
@@ -258,10 +263,10 @@ with tab_absolute:
             draw_defence(
                 df_abs_f,
                 abs_kind,
-                f"{abs_cofog} — Απόλυτα μεγέθη (εκατομμύρια ευρώ)",
-                "Εκατομμύρια ευρώ",
-                "%{y:,.0f}",
+                f"{abs_cofog} — Απόλυτα μεγέθη (δισ. ευρώ)",
+                "Δισεκατομμύρια ευρώ",
+                "%{y:,.1f}",
                 color="Χώρα",
-                show_text=abs_show_text,
+                show_text=False,
             )
             show_expander(df_abs_f, f"defence_absolute_{abs_cofog_code}.csv")
