@@ -140,8 +140,6 @@ def render_compare_tab(dataset, fixed_filters, geo_key_prefix, chart_key_prefix,
             "Γράφημα", CHART_OPTIONS, horizontal=True,
             key=f"{chart_key_prefix}_chart",
         )
-    with col2:
-        pass
 
     cmp_geos = st.multiselect(
         "Χώρες",
@@ -170,7 +168,13 @@ def render_compare_tab(dataset, fixed_filters, geo_key_prefix, chart_key_prefix,
         st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
         return
 
-    df_all = pd.concat(frames, ignore_index=True).sort_values("time")
+    df_all = pd.concat(frames, ignore_index=True)
+    # Συγκέντρωση ανά time και Χώρα για να αποφευχθούν διπλές τιμές
+    df_all = (
+        df_all.groupby(["time", "Χώρα"], as_index=False)["value"]
+        .sum()
+        .sort_values("time")
+    )
     years_all = df_all["time"].astype(int)
 
     yr_cmp = st.slider(
@@ -224,7 +228,6 @@ with tab_cit:
             df_cit = fetch_migration(
                 "tps00024",
                 geo=GEO_OPTIONS[cit_geo],
-                citizen="TOTAL",
                 age="TOTAL",
                 sex="T",
                 unit="NR",
@@ -234,6 +237,12 @@ with tab_cit:
         if df_cit.empty:
             st.warning("Δεν βρέθηκαν δεδομένα.")
         else:
+            # Συγκέντρωση ανά έτος (αθροίζει όλες τις προηγούμενες ιθαγένειες)
+            df_cit = (
+                df_cit.groupby("time", as_index=False)["value"]
+                .sum()
+                .sort_values("time")
+            )
             years = df_cit["time"].astype(int)
             yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
                            (int(years.min()), int(years.max())), key="cit_years")
@@ -253,7 +262,6 @@ with tab_cit:
         render_compare_tab(
             dataset="tps00024",
             fixed_filters=dict(
-                citizen="TOTAL",
                 age="TOTAL",
                 sex="T",
                 unit="NR",
@@ -302,6 +310,11 @@ with tab_asy:
         if df_asy.empty:
             st.warning("Δεν βρέθηκαν δεδομένα.")
         else:
+            df_asy = (
+                df_asy.groupby("time", as_index=False)["value"]
+                .sum()
+                .sort_values("time")
+            )
             years = df_asy["time"].astype(int)
             yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
                            (int(years.min()), int(years.max())), key="asy_years")
@@ -367,6 +380,11 @@ with tab_man:
         if df_man.empty:
             st.warning("Δεν βρέθηκαν δεδομένα.")
         else:
+            df_man = (
+                df_man.groupby("time", as_index=False)["value"]
+                .sum()
+                .sort_values("time")
+            )
             years = df_man["time"].astype(int)
             yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
                            (int(years.min()), int(years.max())), key="man_years")
