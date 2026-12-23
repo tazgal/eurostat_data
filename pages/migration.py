@@ -72,7 +72,6 @@ def show_expander(df, filename):
 
 
 def show_metrics_single(df, fmt_val):
-    """Metrics για μία χώρα."""
     if df.empty:
         return
     v = df["value"].dropna()
@@ -100,7 +99,6 @@ def show_metrics_single(df, fmt_val):
 
 
 def show_metrics_multi(df, fmt_val):
-    """Metrics για πολλές χώρες."""
     if df.empty:
         return
     v = df["value"].dropna()
@@ -130,6 +128,72 @@ def show_metrics_multi(df, fmt_val):
         st.dataframe(summary, use_container_width=True)
 
 
+def render_compare_tab(dataset, fixed_filters, geo_key_prefix, chart_key_prefix,
+                       title, label_text):
+    """Κοινή λογική για τη σύγκριση χωρών — επαναχρησιμοποιείται και στις 3 καρτέλες."""
+    st.subheader(title)
+    st.caption(label_text)
+
+    col1, col2 = st.columns(2)
+    with col1:
+        cmp_kind = st.radio(
+            "Γράφημα", CHART_OPTIONS, horizontal=True,
+            key=f"{chart_key_prefix}_chart",
+        )
+    with col2:
+        pass
+
+    cmp_geos = st.multiselect(
+        "Χώρες",
+        list(GEO_OPTIONS.keys()),
+        default=["Ελλάδα", "Μέσος όρος ΕΕ"],
+        key=f"{geo_key_prefix}_geos",
+    )
+
+    if not cmp_geos:
+        st.info("Επιλέξτε τουλάχιστον μία χώρα.")
+        return
+
+    frames = []
+    for label in cmp_geos:
+        d = fetch_migration(
+            dataset,
+            geo=GEO_OPTIONS[label],
+            **fixed_filters,
+        )
+        if not d.empty:
+            d = d.copy()
+            d["Χώρα"] = label
+            frames.append(d)
+
+    if not frames:
+        st.warning("Δεν βρέθηκαν δεδομένα για τις επιλεγμένες χώρες.")
+        return
+
+    df_all = pd.concat(frames, ignore_index=True).sort_values("time")
+    years_all = df_all["time"].astype(int)
+
+    yr_cmp = st.slider(
+        "Εύρος ετών (σύγκριση)",
+        int(years_all.min()), int(years_all.max()),
+        (int(years_all.min()), int(years_all.max())),
+        key=f"{geo_key_prefix}_years",
+    )
+    df_cmp = df_all[years_all.between(yr_cmp[0], yr_cmp[1])].reset_index(drop=True)
+
+    fmt_val = lambda x: f"{x:,.0f} άτομα"
+    show_metrics_multi(df_cmp, fmt_val)
+
+    draw_migration(
+        df_cmp, cmp_kind,
+        f"{title} — Σύγκριση χωρών",
+        "Άτομα", "%{y:,.0f}",
+        color="Χώρα",
+        show_text=False,
+    )
+    show_expander(df_cmp, f"migration_compare_{dataset}.csv")
+
+
 tab_cit, tab_asy, tab_man = st.tabs(
     ["🪪 Απόκτηση Ιθαγένειας", "🏠 Άσυλο", "📋 Διαχειριζόμενη Μετανάστευση"]
 )
@@ -137,143 +201,196 @@ tab_cit, tab_asy, tab_man = st.tabs(
 
 # ==================== TAB 1: ΑΠΟΚΤΗΣΗ ΙΘΑΓΕΝΕΙΑΣ ====================
 with tab_cit:
-    st.subheader("Απόκτηση Ιθαγένειας — Απόλυτοι Αριθμοί")
-    st.caption(
-        "Αριθμός ατόμων που απέκτησαν ιθαγένεια της χώρας αναφοράς. "
-        "Πηγή: tps00024 (Acquisition of citizenship)."
-    )
-    st.link_button(
-        "🔗 Dataset: tps00024",
-        "https://ec.europa.eu/eurostat/databrowser/view/tps00024/default/table",
-    )
+    sub_cit_single, sub_cit_compare = st.tabs(["📊 Μεμονωμένη Χώρα", "🔍 Σύγκριση Χωρών"])
 
-    col1, col2 = st.columns(2)
-    with col1:
-        cit_geo = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="cit_geo")
-    with col2:
-        cit_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="cit_chart")
-
-    with st.spinner("Φόρτωση…"):
-        df_cit = fetch_migration(
-            "tps00024",
-            geo=GEO_OPTIONS[cit_geo],
-            citizen="TOTAL",
-            age="TOTAL",
-            sex="T",
-            unit="NR",
-            sinceTimePeriod="2010",
+    with sub_cit_single:
+        st.subheader("Απόκτηση Ιθαγένειας — Μεμονωμένη Χώρα")
+        st.caption(
+            "Αριθμός ατόμων που απέκτησαν ιθαγένεια της χώρας αναφοράς. "
+            "Πηγή: tps00024 (Acquisition of citizenship)."
+        )
+        st.link_button(
+            "🔗 Dataset: tps00024",
+            "https://ec.europa.eu/eurostat/databrowser/view/tps00024/default/table",
         )
 
-    if df_cit.empty:
-        st.warning("Δεν βρέθηκαν δεδομένα.")
-    else:
-        years = df_cit["time"].astype(int)
-        yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
-                       (int(years.min()), int(years.max())), key="cit_years")
-        df_f = df_cit[years.between(yr[0], yr[1])].reset_index(drop=True)
+        col1, col2 = st.columns(2)
+        with col1:
+            cit_geo = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="cit_geo")
+        with col2:
+            cit_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="cit_chart")
 
-        fmt_val = lambda x: f"{x:,.0f} άτομα"
-        show_metrics_single(df_f, fmt_val)
+        with st.spinner("Φόρτωση…"):
+            df_cit = fetch_migration(
+                "tps00024",
+                geo=GEO_OPTIONS[cit_geo],
+                citizen="TOTAL",
+                age="TOTAL",
+                sex="T",
+                unit="NR",
+                sinceTimePeriod="2010",
+            )
 
-        draw_migration(
-            df_f, cit_kind,
-            f"Απόκτηση Ιθαγένειας — {cit_geo}",
-            "Άτομα", "%{y:,.0f}",
+        if df_cit.empty:
+            st.warning("Δεν βρέθηκαν δεδομένα.")
+        else:
+            years = df_cit["time"].astype(int)
+            yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
+                           (int(years.min()), int(years.max())), key="cit_years")
+            df_f = df_cit[years.between(yr[0], yr[1])].reset_index(drop=True)
+
+            fmt_val = lambda x: f"{x:,.0f} άτομα"
+            show_metrics_single(df_f, fmt_val)
+
+            draw_migration(
+                df_f, cit_kind,
+                f"Απόκτηση Ιθαγένειας — {cit_geo}",
+                "Άτομα", "%{y:,.0f}",
+            )
+            show_expander(df_f, f"citizenship_{GEO_OPTIONS[cit_geo]}.csv")
+
+    with sub_cit_compare:
+        render_compare_tab(
+            dataset="tps00024",
+            fixed_filters=dict(
+                citizen="TOTAL",
+                age="TOTAL",
+                sex="T",
+                unit="NR",
+                sinceTimePeriod="2010",
+            ),
+            geo_key_prefix="cit_cmp",
+            chart_key_prefix="cit_cmp",
+            title="Απόκτηση Ιθαγένειας",
+            label_text="Σύγκριση χωρών — αριθμός ατόμων που απέκτησαν ιθαγένεια.",
         )
-        show_expander(df_f, f"citizenship_{GEO_OPTIONS[cit_geo]}.csv")
 
 
 # ==================== TAB 2: ΑΣΥΛΟ ====================
 with tab_asy:
-    st.subheader("Άσυλο — Απόλυτοι Αριθμοί")
-    st.caption(
-        "Αριθμός ατόμων που υπέβαλαν αίτηση διεθνούς προστασίας. "
-        "Πηγή: tps00191 (Asylum applicants by type — annual aggregated data)."
-    )
-    st.link_button(
-        "🔗 Dataset: tps00191",
-        "https://ec.europa.eu/eurostat/databrowser/view/tps00191/default/table",
-    )
+    sub_asy_single, sub_asy_compare = st.tabs(["📊 Μεμονωμένη Χώρα", "🔍 Σύγκριση Χωρών"])
 
-    col1, col2 = st.columns(2)
-    with col1:
-        asy_geo = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="asy_geo")
-    with col2:
-        asy_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="asy_chart")
-
-    with st.spinner("Φόρτωση…"):
-        df_asy = fetch_migration(
-            "tps00191",
-            geo=GEO_OPTIONS[asy_geo],
-            citizen="EXT_EU27_2020",
-            sex="T",
-            age="TOTAL",
-            applicant="FRST",
-            unit="PER",
-            sinceTimePeriod="2010",
+    with sub_asy_single:
+        st.subheader("Άσυλο — Μεμονωμένη Χώρα")
+        st.caption(
+            "Αριθμός ατόμων που υπέβαλαν αίτηση πρώτης φοράς για διεθνή προστασία. "
+            "Πηγή: tps00191 (Asylum applicants by type — annual aggregated data)."
+        )
+        st.link_button(
+            "🔗 Dataset: tps00191",
+            "https://ec.europa.eu/eurostat/databrowser/view/tps00191/default/table",
         )
 
-    if df_asy.empty:
-        st.warning("Δεν βρέθηκαν δεδομένα.")
-    else:
-        years = df_asy["time"].astype(int)
-        yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
-                       (int(years.min()), int(years.max())), key="asy_years")
-        df_f = df_asy[years.between(yr[0], yr[1])].reset_index(drop=True)
+        col1, col2 = st.columns(2)
+        with col1:
+            asy_geo = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="asy_geo")
+        with col2:
+            asy_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="asy_chart")
 
-        fmt_val = lambda x: f"{x:,.0f} άτομα"
-        show_metrics_single(df_f, fmt_val)
+        with st.spinner("Φόρτωση…"):
+            df_asy = fetch_migration(
+                "tps00191",
+                geo=GEO_OPTIONS[asy_geo],
+                citizen="EXT_EU27_2020",
+                sex="T",
+                age="TOTAL",
+                applicant="FRST",
+                unit="PER",
+                sinceTimePeriod="2014",
+            )
 
-        draw_migration(
-            df_f, asy_kind,
-            f"Αιτούντες Άσυλο — {asy_geo}",
-            "Άτομα", "%{y:,.0f}",
+        if df_asy.empty:
+            st.warning("Δεν βρέθηκαν δεδομένα.")
+        else:
+            years = df_asy["time"].astype(int)
+            yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
+                           (int(years.min()), int(years.max())), key="asy_years")
+            df_f = df_asy[years.between(yr[0], yr[1])].reset_index(drop=True)
+
+            fmt_val = lambda x: f"{x:,.0f} άτομα"
+            show_metrics_single(df_f, fmt_val)
+
+            draw_migration(
+                df_f, asy_kind,
+                f"Αιτούντες Άσυλο (πρώτη αίτηση) — {asy_geo}",
+                "Άτομα", "%{y:,.0f}",
+            )
+            show_expander(df_f, f"asylum_{GEO_OPTIONS[asy_geo]}.csv")
+
+    with sub_asy_compare:
+        render_compare_tab(
+            dataset="tps00191",
+            fixed_filters=dict(
+                citizen="EXT_EU27_2020",
+                sex="T",
+                age="TOTAL",
+                applicant="FRST",
+                unit="PER",
+                sinceTimePeriod="2014",
+            ),
+            geo_key_prefix="asy_cmp",
+            chart_key_prefix="asy_cmp",
+            title="Άσυλο (πρώτη αίτηση)",
+            label_text="Σύγκριση χωρών — αριθμός αιτούντων άσυλο πρώτης φοράς.",
         )
-        show_expander(df_f, f"asylum_{GEO_OPTIONS[asy_geo]}.csv")
 
 
 # ==================== TAB 3: ΔΙΑΧΕΙΡΙΖΟΜΕΝΗ ΜΕΤΑΝΑΣΤΕΥΣΗ ====================
 with tab_man:
-    st.subheader("Διαχειριζόμενη Μετανάστευση — Απόλυτοι Αριθμοί")
-    st.caption(
-        "Αριθμός πρώτων αδειών διαμονής που χορηγήθηκαν σε υπηκόους τρίτων χωρών. "
-        "Πηγή: tps00170 (First permits by reason)."
-    )
-    st.link_button(
-        "🔗 Dataset: tps00170",
-        "https://ec.europa.eu/eurostat/databrowser/view/tps00170/default/table",
-    )
+    sub_man_single, sub_man_compare = st.tabs(["📊 Μεμονωμένη Χώρα", "🔍 Σύγκριση Χωρών"])
 
-    col1, col2 = st.columns(2)
-    with col1:
-        man_geo = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="man_geo")
-    with col2:
-        man_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="man_chart")
-
-    with st.spinner("Φόρτωση…"):
-        df_man = fetch_migration(
-            "tps00170",
-            geo=GEO_OPTIONS[man_geo],
-            reason="TOTAL",
-            citizen="TOTAL",
-            unit="NR",
-            sinceTimePeriod="2010",
+    with sub_man_single:
+        st.subheader("Διαχειριζόμενη Μετανάστευση — Μεμονωμένη Χώρα")
+        st.caption(
+            "Αριθμός πρώτων αδειών διαμονής που χορηγήθηκαν σε υπηκόους τρίτων χωρών. "
+            "Πηγή: tps00170 (First permits by reason)."
+        )
+        st.link_button(
+            "🔗 Dataset: tps00170",
+            "https://ec.europa.eu/eurostat/databrowser/view/tps00170/default/table",
         )
 
-    if df_man.empty:
-        st.warning("Δεν βρέθηκαν δεδομένα.")
-    else:
-        years = df_man["time"].astype(int)
-        yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
-                       (int(years.min()), int(years.max())), key="man_years")
-        df_f = df_man[years.between(yr[0], yr[1])].reset_index(drop=True)
+        col1, col2 = st.columns(2)
+        with col1:
+            man_geo = st.selectbox("Χώρα", list(GEO_OPTIONS.keys()), key="man_geo")
+        with col2:
+            man_kind = st.radio("Γράφημα", CHART_OPTIONS, horizontal=True, key="man_chart")
 
-        fmt_val = lambda x: f"{x:,.0f} άτομα"
-        show_metrics_single(df_f, fmt_val)
+        with st.spinner("Φόρτωση…"):
+            df_man = fetch_migration(
+                "tps00170",
+                geo=GEO_OPTIONS[man_geo],
+                unit="NR",
+                sinceTimePeriod="2014",
+            )
 
-        draw_migration(
-            df_f, man_kind,
-            f"Πρώτες Άδειες Διαμονής — {man_geo}",
-            "Άτομα", "%{y:,.0f}",
+        if df_man.empty:
+            st.warning("Δεν βρέθηκαν δεδομένα.")
+        else:
+            years = df_man["time"].astype(int)
+            yr = st.slider("Εύρος ετών", int(years.min()), int(years.max()),
+                           (int(years.min()), int(years.max())), key="man_years")
+            df_f = df_man[years.between(yr[0], yr[1])].reset_index(drop=True)
+
+            fmt_val = lambda x: f"{x:,.0f} άτομα"
+            show_metrics_single(df_f, fmt_val)
+
+            draw_migration(
+                df_f, man_kind,
+                f"Πρώτες Άδειες Διαμονής — {man_geo}",
+                "Άτομα", "%{y:,.0f}",
+            )
+            show_expander(df_f, f"managed_migration_{GEO_OPTIONS[man_geo]}.csv")
+
+    with sub_man_compare:
+        render_compare_tab(
+            dataset="tps00170",
+            fixed_filters=dict(
+                unit="NR",
+                sinceTimePeriod="2014",
+            ),
+            geo_key_prefix="man_cmp",
+            chart_key_prefix="man_cmp",
+            title="Διαχειριζόμενη Μετανάστευση",
+            label_text="Σύγκριση χωρών — αριθμός πρώτων αδειών διαμονής.",
         )
-        show_expander(df_f, f"managed_migration_{GEO_OPTIONS[man_geo]}.csv")
