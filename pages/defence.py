@@ -26,6 +26,7 @@ UNIT_OPTIONS = {
     "Ποσοστό συνολικών δαπανών (%)": "PC_TOT",
 }
 
+
 @st.cache_data(ttl=86400, show_spinner=False)
 def fetch_defence(geo: str, cofog: str, unit: str) -> pd.DataFrame:
     """Κατεβάζει δεδομένα από το gov_10a_exp και τα μετατρέπει σε long format."""
@@ -98,6 +99,7 @@ tab_single, tab_compare, tab_absolute = st.tabs(
     ["📊 Ανάλυση Χώρας", "🔍 Σύγκριση Χωρών", "💶 Απόλυτα Μεγέθη"]
 )
 
+
 # ==================== TAB 1: ΑΝΑΛΥΣΗ ΧΩΡΑΣ ====================
 with tab_single:
     st.subheader("Στρατιωτικές Δαπάνες — Μεμονωμένη Χώρα")
@@ -152,13 +154,15 @@ with tab_compare:
         "Το PC_GDP είναι το πιο κατάλληλο για διεθνείς συγκρίσεις."
     )
 
-    col1, col2 = st.columns(2)
+    col1, col2, col3 = st.columns(3)
     with col1:
         cmp_cofog = st.selectbox("Κατηγορία COFOG", list(COFOG_OPTIONS.keys()), key="cmp_cofog")
         cmp_cofog_code = COFOG_OPTIONS[cmp_cofog]
     with col2:
         cmp_unit = st.selectbox("Μονάδα", list(UNIT_OPTIONS.keys()), key="cmp_unit")
         cmp_unit_code = UNIT_OPTIONS[cmp_unit]
+    with col3:
+        cmp_kind = st.radio("Γράφημα", ("Γραμμή", "Ράβδοι"), horizontal=True, key="cmp_chart")
 
     cmp_geos = st.multiselect(
         "Χώρες",
@@ -193,7 +197,7 @@ with tab_compare:
             df_cmp = df_all[years_all.between(yr_cmp[0], yr_cmp[1])].reset_index(drop=True)
 
             fmt = "%{y:.2f}%" if cmp_unit_code in ("PC_GDP", "PC_TOT") else "%{y:,.0f}"
-            draw_defence(df_cmp, "Γραμμή", f"{cmp_cofog} — Σύγκριση ({cmp_unit})",
+            draw_defence(df_cmp, cmp_kind, f"{cmp_cofog} — Σύγκριση ({cmp_unit})",
                          cmp_unit, fmt, color="Χώρα", show_text=False)
             show_expander(df_cmp, f"defence_comparison_{cmp_cofog_code}_{cmp_unit_code}.csv")
 
@@ -210,17 +214,21 @@ with tab_absolute:
         "https://ec.europa.eu/eurostat/databrowser/view/gov_10a_exp/default/table",
     )
 
-    col1, col2 = st.columns(2)
+    col1, col2, col3 = st.columns(3)
     with col1:
         abs_cofog = st.selectbox("Κατηγορία COFOG", list(COFOG_OPTIONS.keys()), key="abs_cofog")
         abs_cofog_code = COFOG_OPTIONS[abs_cofog]
     with col2:
-        abs_geos = st.multiselect(
-            "Χώρες",
-            list(GEO_OPTIONS.keys()),
-            default=["Ελλάδα", "Γερμανία", "Γαλλία", "Ιταλία", "Μέσος όρος ΕΕ"],
-            key="abs_geos",
-        )
+        abs_kind = st.radio("Γράφημα", ("Γραμμή", "Ράβδοι"), horizontal=True, key="abs_chart")
+    with col3:
+        abs_show_text = st.checkbox("Εμφάνιση τιμών", value=False, key="abs_show_text")
+
+    abs_geos = st.multiselect(
+        "Χώρες",
+        list(GEO_OPTIONS.keys()),
+        default=["Ελλάδα", "Γερμανία", "Γαλλία", "Ιταλία", "Μέσος όρος ΕΕ"],
+        key="abs_geos",
+    )
 
     if not abs_geos:
         st.info("Επιλέξτε τουλάχιστον μία χώρα.")
@@ -249,11 +257,11 @@ with tab_absolute:
 
             draw_defence(
                 df_abs_f,
-                "Γραμμή",
+                abs_kind,
                 f"{abs_cofog} — Απόλυτα μεγέθη (εκατομμύρια ευρώ)",
                 "Εκατομμύρια ευρώ",
                 "%{y:,.0f}",
                 color="Χώρα",
-                show_text=False,
+                show_text=abs_show_text,
             )
             show_expander(df_abs_f, f"defence_absolute_{abs_cofog_code}.csv")
