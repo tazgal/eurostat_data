@@ -208,6 +208,7 @@ with tab_asy:
             citizen="EXT_EU27_2020",
             sex="T",
             age="TOTAL",
+            applicant="FRST",
             unit="PER",
             sinceTimePeriod="2010",
         )
