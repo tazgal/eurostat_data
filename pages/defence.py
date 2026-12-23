@@ -80,8 +80,11 @@ def draw_defence(df, kind, title, y_label, fmt, color=None, show_text=True):
     else:  # Ράβδοι
         fig = px.bar(df, x="time", y="value", color=color, title=title,
                      barmode="group" if color else "relative")
-        if not color:
-            fig.update_traces(texttemplate=fmt, textposition="outside")
+        fig.update_traces(
+            texttemplate=fmt,
+            textposition="outside",
+            textfont=dict(size=9 if color else 11),
+        )
     fig.update_layout(xaxis_title="Έτος", yaxis_title=y_label, hovermode="x unified")
     st.plotly_chart(fig, use_container_width=True)
 
@@ -107,11 +110,9 @@ def show_metrics_single(df, unit_code, is_absolute=False):
     if v.empty:
         return
 
-    # Μετατροπή σε δισ. ευρώ αν είναι απόλυτα
     if is_absolute:
-        v = v / 1000.0
         suffix = " δισ. €"
-        fmt_val = lambda x: f"{x:,.1f}{suffix}"
+        fmt_val = lambda x: f"{x:,.2f}{suffix}"
     elif unit_code in ("PC_GDP", "PC_TOT"):
         suffix = "%"
         fmt_val = lambda x: f"{x:,.2f}{suffix}"
@@ -135,7 +136,7 @@ def show_metrics_single(df, unit_code, is_absolute=False):
         c4.metric(
             f"Μεταβολή {first_year}→{last_year}",
             f"{change_pct:+.1f}%",
-            delta=f"{last_val - first_val:+,.1f}",
+            delta=f"{last_val - first_val:+,.2f}",
             delta_color="normal",
         )
 
@@ -149,9 +150,8 @@ def show_metrics_multi(df, unit_code, is_absolute=False):
         return
 
     if is_absolute:
-        v = v / 1000.0
         suffix = " δισ. €"
-        fmt_val = lambda x: f"{x:,.1f}{suffix}"
+        fmt_val = lambda x: f"{x:,.2f}{suffix}"
     elif unit_code in ("PC_GDP", "PC_TOT"):
         suffix = "%"
         fmt_val = lambda x: f"{x:,.2f}{suffix}"
@@ -161,26 +161,26 @@ def show_metrics_multi(df, unit_code, is_absolute=False):
 
     first_year = df["time"].iloc[0]
     last_year = df["time"].iloc[-1]
-    total_all = v.sum()
-    mean_all = v.mean()
+
+    per_country_total = df.groupby("Χώρα")["value"].sum()
+    total_all = per_country_total.sum()
+    mean_all = df["value"].mean()
     last_year_df = df[df["time"] == last_year]
-    last_total = last_year_df["value"].sum() / (1000.0 if is_absolute else 1.0)
+    last_total = last_year_df["value"].sum()
 
     c1, c2, c3 = st.columns(3)
     c1.metric(f"Σύνολο περιόδου ({first_year}–{last_year})", fmt_val(total_all))
     c2.metric("Μέση ετήσια τιμή (όλων)", fmt_val(mean_all))
     c3.metric(f"Σύνολο {last_year}", fmt_val(last_total))
 
-    # Ανά χώρα summary
     with st.expander("Ανά χώρα — σύνολο περιόδου", expanded=False):
         summary = (
-            df.assign(value=df["value"] / (1000.0 if is_absolute else 1.0))
-            .groupby("Χώρα")["value"]
-            .sum()
+            per_country_total
             .sort_values(ascending=False)
             .reset_index()
             .rename(columns={"value": "Σύνολο περιόδου"})
         )
+        summary["Σύνολο περιόδου"] = summary["Σύνολο περιόδου"].apply(fmt_val)
         st.dataframe(summary, use_container_width=True)
 
 
@@ -241,7 +241,6 @@ with tab_absolute:
             )
             df_abs_f = df_abs[years_abs.between(yr_abs[0], yr_abs[1])].reset_index(drop=True)
 
-            # Metrics
             show_metrics_multi(df_abs_f, "MIO_EUR", is_absolute=True)
 
             draw_defence(
@@ -297,7 +296,6 @@ with tab_single:
         )
         df_f = df[years.between(yr_range[0], yr_range[1])].reset_index(drop=True)
 
-        # Metrics
         show_metrics_single(df_f, code_unit, is_absolute=False)
 
         fmt = "%{y:.2f}%" if code_unit in ("PC_GDP", "PC_TOT") else "%{y:,.0f}"
@@ -355,7 +353,6 @@ with tab_compare:
             )
             df_cmp = df_all[years_all.between(yr_cmp[0], yr_cmp[1])].reset_index(drop=True)
 
-            # Metrics
             show_metrics_multi(df_cmp, cmp_unit_code, is_absolute=False)
 
             fmt = "%{y:.2f}%" if cmp_unit_code in ("PC_GDP", "PC_TOT") else "%{y:,.0f}"
